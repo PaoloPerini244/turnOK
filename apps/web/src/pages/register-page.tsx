@@ -1,22 +1,24 @@
 import { emailSchema, nameSchema, passwordSchema, type RegisterInput } from '@turnok/shared';
 import { Alert, App, Button, Form, Input } from 'antd';
-import { Link, useNavigate } from 'react-router';
+import { Link, useNavigate, useSearchParams } from 'react-router';
 import { useRegister } from '../api/accounts.ts';
 import { fieldErrorsOf, showFieldErrors } from '../api/client.ts';
 import { AuthCard } from '../components/auth-card.tsx';
-import { zodRule } from '../forms.ts';
+import { safeNext, zodRule } from '../forms.ts';
 
 export function RegisterPage() {
   const [form] = Form.useForm<RegisterInput>();
   const register = useRegister();
   const navigate = useNavigate();
   const { message } = App.useApp();
+  const [params] = useSearchParams();
 
   const onFinish = (values: RegisterInput) => {
     register.mutate(values, {
       onSuccess: () => {
         void message.success('Cuenta creada. Te mandamos un mail para confirmarlo.');
-        void navigate('/cuenta');
+        // Si venía de reservar, vuelve a la página del negocio con lo que eligió.
+        void navigate(safeNext(params.get('next')));
       },
       onError: (error) => showFieldErrors(form, error),
     });
@@ -28,7 +30,7 @@ export function RegisterPage() {
       title="Crear cuenta"
       footer={
         <>
-          ¿Ya tenés cuenta? <Link to="/entrar">Entrá</Link>
+          ¿Ya tenés cuenta? <Link to={`/entrar${location.search}`}>Entrá</Link>
         </>
       }
     >

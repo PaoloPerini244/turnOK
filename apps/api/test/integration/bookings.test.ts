@@ -150,12 +150,12 @@ describe('reservar en la página pública', () => {
       customer: { email: client.email },
     });
 
-    // 10:00 ya no está y la preparación de 10 minutos también se lleva las 10:30.
+    // El turno bloquea de 10:00 a 10:40 (con la preparación): se van 09:30 (llega a 10:10),
+    // 10:00 y 10:30; 09:00 y 11:00 siguen libres.
     const after = await freeSlots(business);
     const times = after.slots.map((s) => s.startsAt.slice(11, 16));
-    expect(times).not.toContain('10:00');
-    expect(times).toContain('10:30');
-    expect(times).toContain('09:00');
+    for (const taken of ['09:30', '10:00', '10:30']) expect(times).not.toContain(taken);
+    expect(times).toEqual(expect.arrayContaining(['09:00', '11:00']));
 
     // Con `since`, la agenda trae solo lo que cambió.
     const since = agenda.body.serverTime as string;

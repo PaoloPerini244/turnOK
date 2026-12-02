@@ -5,6 +5,8 @@ import { useBusiness } from '../../api/businesses.ts';
 import type { PanelContext } from './panel-context.ts';
 
 const sections = [
+  { key: 'agenda', label: 'Agenda', adminOnly: false },
+  { key: 'clientes', label: 'Clientes', adminOnly: false },
   { key: '', label: 'Datos del negocio', adminOnly: false },
   { key: 'reglas', label: 'Reglas de reserva', adminOnly: false },
   { key: 'servicios', label: 'Servicios', adminOnly: false },
