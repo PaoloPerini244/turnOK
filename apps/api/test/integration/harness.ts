@@ -11,6 +11,7 @@ import { createPaymentsService } from '../../src/modules/payments/service.ts';
 import { createBusinessesService } from '../../src/modules/businesses/service.ts';
 import { createCatalogService } from '../../src/modules/catalog/service.ts';
 import { createFilesCleanup } from '../../src/modules/files/cleanup.ts';
+import { createPrivacyService } from '../../src/modules/privacy/service.ts';
 import type { FileStorage } from '../../src/modules/files/storage.ts';
 import type { MailSender } from '../../src/modules/notifications/mail.ts';
 import type { JobQueue } from '../../src/modules/notifications/queue.ts';
@@ -59,6 +60,12 @@ export function buildTestApp(deps: {
     bookings,
     payments,
     files: createFilesCleanup({
+      db,
+      logger,
+      storage: deps.storage,
+      ...(deps.now && { now: deps.now }),
+    }),
+    privacy: createPrivacyService({
       db,
       logger,
       storage: deps.storage,

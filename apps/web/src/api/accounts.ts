@@ -65,6 +65,18 @@ export function useLogout() {
   });
 }
 
+/** Borra la cuenta (pide la contraseña) y deja la app como después de salir. */
+export function useDeleteAccount() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (password: string) => apiRequest('/me', { method: 'DELETE', body: { password } }),
+    onSuccess: () => {
+      queryClient.setQueryData(meKey, null);
+      queryClient.removeQueries({ predicate: (query) => query.queryKey[0] !== meKey[0] });
+    },
+  });
+}
+
 export const useVerifyEmail = () =>
   useSessionMutation((token: string) =>
     apiRequest('/auth/verify-email', { method: 'POST', body: { token } }),

@@ -7,6 +7,7 @@ import type { AvailabilityService } from './modules/availability/service.ts';
 import type { BookingsService } from './modules/bookings/service.ts';
 import type { BusinessesService } from './modules/businesses/service.ts';
 import type { CatalogService } from './modules/catalog/service.ts';
+import type { PrivacyService } from './modules/privacy/service.ts';
 import type { FilesCleanup } from './modules/files/cleanup.ts';
 import type { PaymentsService } from './modules/payments/service.ts';
 
@@ -25,6 +26,7 @@ const noAccounts = {
     purgeOldReceipts: () => Promise.resolve(0),
   } as unknown as PaymentsService,
   files: { purgeOrphans: () => Promise.resolve(0) } as FilesCleanup,
+  privacy: {} as PrivacyService,
   cronSecret: 's'.repeat(32),
   drainQueue: () => Promise.resolve(),
   appUrl: 'http://localhost:5180',

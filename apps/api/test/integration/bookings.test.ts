@@ -316,3 +316,41 @@ describe('después de reservar', () => {
     ]);
   });
 });
+
+describe('datos personales', () => {
+  it('el cliente descarga sus datos y borra la cuenta; el negocio conserva el turno anonimizado', async () => {
+    const business = await bookableBusiness();
+    const { day } = await freeSlots(business);
+    const client = await person();
+    const res = await reserve(client.agent, business, `${day}T10:30:00-03:00`).expect(201);
+    const id = res.body.booking.id as string;
+
+    const exported = await client.agent.get('/api/v1/me/export').expect(200);
+    expect(exported.headers['content-disposition']).toContain('turnok-mis-datos.json');
+    expect(exported.headers['cache-control']).toContain('no-store');
+    expect(exported.body.account.email).toBe(client.email);
+    expect(exported.body.bookings).toHaveLength(1);
+
+    const wrong = await client.agent
+      .delete('/api/v1/me')
+      .send({ password: 'otra clave cualquiera' });
+    expect(wrong.status).toBe(403);
+    const pending = await client.agent.delete('/api/v1/me').send({ password });
+    expect(pending.body.error.code).toBe('HAS_FUTURE_BOOKINGS');
+    await client.agent.post(`/api/v1/me/bookings/${id}/cancel`).expect(200);
+
+    await client.agent.delete('/api/v1/me').send({ password }).expect(204);
+    await client.agent.get('/api/v1/me').expect(401);
+    await request(app)
+      .post('/api/v1/auth/login')
+      .send({ email: client.email, password })
+      .expect(401);
+
+    const booking = await business.owner.agent.get(`${business.base}/bookings/${id}`).expect(200);
+    expect(booking.body.customer).toMatchObject({ name: 'Cliente eliminado', email: null });
+
+    // El único administrador de un negocio no puede irse sin dejar otro.
+    const owner = await business.owner.agent.delete('/api/v1/me').send({ password });
+    expect(owner.body.error.code).toBe('LAST_ADMIN');
+  });
+});

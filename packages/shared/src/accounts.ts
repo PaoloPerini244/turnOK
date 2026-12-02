@@ -58,6 +58,10 @@ export const updateMeInputSchema = z
   .partial();
 export type UpdateMeInput = z.input<typeof updateMeInputSchema>;
 
+/** Borrar la cuenta pide la contraseña de nuevo. */
+export const deleteMeInputSchema = z.object({ password: z.string().min(1).max(200) });
+export type DeleteMeInput = z.input<typeof deleteMeInputSchema>;
+
 export const userSchema = z.object({
   id: z.string(),
   email: z.string(),

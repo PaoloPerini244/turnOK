@@ -1,4 +1,5 @@
 import {
+  deleteMeInputSchema,
   forgotPasswordInputSchema,
   loginInputSchema,
   registerInputSchema,
@@ -18,6 +19,7 @@ import {
 import { readCookie } from '../../http/cookies.ts';
 import { AppError } from '../../http/errors.ts';
 import { byBodyEmail, byIp, rateLimit, type RateLimitRule } from '../../http/rate-limit.ts';
+import type { PrivacyService } from '../privacy/service.ts';
 import { SESSION_TTL_MS, type AccountsService, type Authenticated } from './service.ts';
 
 const MINUTE = 60_000;
@@ -37,6 +39,7 @@ const COOKIE = 'sid';
 
 export interface AccountRoutesDeps {
   accounts: AccountsService;
+  privacy: PrivacyService;
   appUrl: string;
   limits?: AuthLimits | undefined;
   requireAuth: RequestHandler;
@@ -74,6 +77,7 @@ export function authOf(res: Response): Authenticated & { token: string } {
 
 export function accountRoutes({
   accounts,
+  privacy,
   appUrl,
   limits = defaultAuthLimits,
   requireAuth,
@@ -163,6 +167,19 @@ export function accountRoutes({
     const user = await accounts.updateMe(authOf(res).user.id, changes);
     const body: Me = { user, businesses: await membershipsOf(user.id) };
     res.json(body);
+  });
+
+  router.get('/me/export', requireAuth, async (_req, res) => {
+    const data = await privacy.exportData(authOf(res).user.id);
+    res.attachment('turnok-mis-datos.json').json(data);
+  });
+
+  // Pide la contraseña: mismo límite que el login, contra probar contraseñas con una sesión robada.
+  router.delete('/me', requireAuth, rateLimit(limits.loginPerIp, byIp), async (req, res) => {
+    const { password } = deleteMeInputSchema.parse(req.body);
+    await privacy.deleteAccount(authOf(res).user.id, password);
+    res.clearCookie(COOKIE, { ...cookieOptions, maxAge: undefined });
+    res.sendStatus(204);
   });
 
   return router;
