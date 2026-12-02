@@ -58,23 +58,20 @@ jobs:
           printf '%s\n' "$BACKUP_AGE_KEY" > "$RUNNER_TEMP/age.key"
           age --decrypt --identity "$RUNNER_TEMP/age.key" --output backup.dump backup.dump.age
           rm "$RUNNER_TEMP/age.key"
-      - name: Restaurar en una base vacía y reaplicar permisos
+      # Un solo paso: la cadena de la branch lleva la contraseña del dueño (copiada de main) y no
+      # sale de acá, ni a los logs ni a GITHUB_ENV.
+      - name: Restaurar en una base vacía, reaplicar permisos y comprobar
         run: |
           neon=(npx --yes neonctl@2 --project-id "$NEON_PROJECT_ID")
           "${neon[@]}" branches create --name "$BRANCH" --parent main > /dev/null
-          # La branch copia los roles de main: la cadena lleva la contraseña del dueño.
           url=$("${neon[@]}" connection-string "$BRANCH")
-          echo "::add-mask::$url"
           psql "$url" -qc 'create database restore_drill'
           drill=$(sed -E 's#/[^/?]+(\?|$)#/restore_drill\1#' <<< "$url")
-          echo "::add-mask::$drill"
           pg_restore --no-owner --no-privileges --exit-on-error --dbname="$drill" backup.dump
           # pg_restore --no-privileges no trae los GRANT: db:migrate los reaplica a turnok_api.
           MIGRATION_DATABASE_URL="$drill" pnpm db:migrate
-          echo "DRILL_URL=$drill" >> "$GITHUB_ENV"
-      - name: Comprobar datos y permisos
-        run: |
-          q() { psql "$DRILL_URL" -Atc "$1"; }
+
+          q() { psql "$drill" -Atc "$1"; }
           users=$(q 'select count(*) from users')
           demo=$(q "select count(*) from businesses where slug = 'peluqueria-demo'")
           policies=$(q "select count(*) from pg_policies where schemaname = 'public'")
