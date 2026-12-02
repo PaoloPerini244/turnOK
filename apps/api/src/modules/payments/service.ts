@@ -459,7 +459,7 @@ export function createPaymentsService({
 
     /**
      * Retención: borra los comprobantes de turnos de hace más de 180 días (🗄️ Base de datos ›
-     * Datos personales y retención), primero el archivo y después las filas. Sin R2 no hace nada.
+     * Datos personales y retención), primero el archivo y después las filas. Sin almacenamiento no hace nada.
      */
     async purgeOldReceipts(): Promise<number> {
       if (!storage) return 0;

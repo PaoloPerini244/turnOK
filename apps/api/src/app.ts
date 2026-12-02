@@ -40,7 +40,7 @@ export interface AppDeps extends HealthDeps {
   appUrl: string;
   /** Solo para los tests: límites de intentos distintos de los de 🔗 API. */
   authLimits?: AuthLimits;
-  /** Dominio público de R2 para las imágenes (CSP `img-src`). */
+  /** Dominio público del almacenamiento para las imágenes (CSP `img-src`). */
   publicFilesUrl?: string | undefined;
   /** Secreto de la Pages Function: si está, la API solo atiende a través del proxy (D44). */
   proxySecret?: string | undefined;

@@ -24,7 +24,7 @@ export const cronSecret = 'c'.repeat(32);
 
 export const relaxedLimits = relaxedAuthLimits;
 
-/** La API entera con dependencias de prueba (mails en memoria, R2 en memoria). */
+/** La API entera con dependencias de prueba (mails en memoria, almacenamiento en memoria). */
 export function buildTestApp(deps: {
   db: Kysely<Database>;
   queue: JobQueue;

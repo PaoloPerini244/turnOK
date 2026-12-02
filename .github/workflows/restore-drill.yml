@@ -1,6 +1,6 @@
 name: Ensayo de restauración
 
-# Restaura el último backup de R2 en una branch nueva de Neon, comprueba los datos y la borra.
+# Restaura el último backup (proyecto turnok-backups de Neon) en una branch nueva de Neon, comprueba los datos y la borra.
 # A mano antes de lanzar y después cada tanto (🚀 Deploy › Backups).
 on:
   workflow_dispatch:
@@ -24,16 +24,20 @@ jobs:
         run: scripts/install-pg-client.sh
       - name: Bajar el último backup
         env:
-          AWS_ACCESS_KEY_ID: ${{ secrets.R2_BACKUP_ACCESS_KEY_ID }}
-          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_BACKUP_SECRET_ACCESS_KEY }}
-          AWS_DEFAULT_REGION: auto
-          R2_ENDPOINT: https://${{ secrets.CLOUDFLARE_ACCOUNT_ID }}.r2.cloudflarestorage.com
-          BUCKET: ${{ vars.R2_BUCKET_BACKUPS }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.BACKUP_S3_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.BACKUP_S3_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: us-east-1
+          # Neon Object Storage: rutas endpoint/bucket/clave y sin checksums que no pide.
+          AWS_REQUEST_CHECKSUM_CALCULATION: when_required
+          AWS_RESPONSE_CHECKSUM_VALIDATION: when_required
+          S3_ENDPOINT: ${{ vars.BACKUP_S3_ENDPOINT }}
+          BUCKET: ${{ vars.BACKUP_S3_BUCKET }}
         run: |
-          key=$(aws s3api list-objects-v2 --bucket "$BUCKET" --prefix backups/ --endpoint-url "$R2_ENDPOINT" \
+          aws configure set default.s3.addressing_style path
+          key=$(aws s3api list-objects-v2 --bucket "$BUCKET" --prefix backups/ --endpoint-url "$S3_ENDPOINT" \
             --query 'sort_by(Contents, &LastModified)[-1].Key' --output text)
           echo "Último backup: $key"
-          aws s3 cp "s3://$BUCKET/$key" backup.dump --endpoint-url "$R2_ENDPOINT"
+          aws s3 cp "s3://$BUCKET/$key" backup.dump --endpoint-url "$S3_ENDPOINT"
       - name: Branch vacía y restauración
         run: |
           neon=(npx --yes neonctl@2 --project-id "$NEON_PROJECT_ID")

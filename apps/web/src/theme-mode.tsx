@@ -1,7 +1,12 @@
 import { App as AntApp, ConfigProvider } from 'antd';
 import esES from 'antd/locale/es_ES';
+import dayjs from 'dayjs';
+import 'dayjs/locale/es';
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { buildTheme, resolveThemeMode, THEME_STORAGE_KEY, type ThemeMode } from './theme.ts';
+
+// Fechas de dayjs (días y meses en los DatePicker) en español, como el locale de antd.
+dayjs.locale('es');
 
 const DARK_QUERY = '(prefers-color-scheme: dark)';
 

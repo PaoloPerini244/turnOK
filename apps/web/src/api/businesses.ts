@@ -170,7 +170,7 @@ export function useBusinessActions(id: string) {
       }) => patch(`/members/${userId}`, input),
     ),
     archiveMember: useBusinessMutation(id, (userId: string) => post(`/members/${userId}/archive`)),
-    /** Pide la URL prefirmada, sube el archivo directo a R2 y confirma. */
+    /** Pide la URL prefirmada, sube el archivo directo al almacenamiento y confirma. */
     uploadPhoto: useBusinessMutation(id, async (file: File) => {
       const upload = await apiRequest(`/businesses/${id}/photo/upload-url`, {
         method: 'POST',

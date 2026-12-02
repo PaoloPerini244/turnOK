@@ -52,7 +52,7 @@ export interface BusinessesDeps {
   appUrl: string;
   /** Secreto para el HMAC de los tokens de invitación (`SESSION_SECRET`). */
   tokenSecret: string;
-  /** Sin R2 configurado, las subidas responden 503. */
+  /** Sin almacenamiento configurado, las subidas responden 503. */
   storage?: FileStorage | undefined;
   now?: () => Date;
 }

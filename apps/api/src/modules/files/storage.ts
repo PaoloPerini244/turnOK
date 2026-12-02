@@ -8,7 +8,7 @@ import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 
 export type Bucket = 'public' | 'private';
 
-/** Dónde viven los bytes de los archivos (R2 en la nube; en memoria en los tests). */
+/** Dónde viven los bytes de los archivos (Neon Object Storage en la nube; en memoria en los tests). */
 export interface FileStorage {
   /** URL prefirmada de 10 minutos para subir una sola clave, con tipo y tamaño fijados. */
   presignPut(
@@ -32,27 +32,34 @@ export interface FileStorage {
 const UPLOAD_URL_TTL_S = 10 * 60;
 const VIEW_URL_TTL_S = 5 * 60;
 
-export interface R2Config {
-  R2_ACCOUNT_ID: string;
-  R2_ACCESS_KEY_ID: string;
-  R2_SECRET_ACCESS_KEY: string;
-  R2_BUCKET_PUBLIC: string;
-  R2_BUCKET_PRIVATE: string;
-  R2_PUBLIC_BASE_URL: string;
+export interface S3Config {
+  S3_ENDPOINT: string;
+  S3_REGION: string;
+  S3_ACCESS_KEY_ID: string;
+  S3_SECRET_ACCESS_KEY: string;
+  S3_BUCKET_PUBLIC: string;
+  S3_BUCKET_PRIVATE: string;
+  S3_PUBLIC_BASE_URL: string;
 }
 
-/** Cloudflare R2 por su API compatible con S3. */
-export function createR2Storage(config: R2Config): FileStorage {
+/** Cualquier almacenamiento compatible con S3 (Neon Object Storage, D48). */
+export function createS3Storage(config: S3Config): FileStorage {
   const client = new S3Client({
-    region: 'auto',
-    endpoint: `https://${config.R2_ACCOUNT_ID}.r2.cloudflarestorage.com`,
+    region: config.S3_REGION,
+    endpoint: config.S3_ENDPOINT,
     credentials: {
-      accessKeyId: config.R2_ACCESS_KEY_ID,
-      secretAccessKey: config.R2_SECRET_ACCESS_KEY,
+      accessKeyId: config.S3_ACCESS_KEY_ID,
+      secretAccessKey: config.S3_SECRET_ACCESS_KEY,
     },
+    // Neon solo acepta rutas `endpoint/bucket/clave`.
+    forcePathStyle: true,
+    // Sin esto, el SDK firma en la URL de subida un checksum del cuerpo vacío y rechaza el
+    // archivo real que sube el navegador.
+    requestChecksumCalculation: 'WHEN_REQUIRED',
+    responseChecksumValidation: 'WHEN_REQUIRED',
   });
   const name = (bucket: Bucket) =>
-    bucket === 'public' ? config.R2_BUCKET_PUBLIC : config.R2_BUCKET_PRIVATE;
+    bucket === 'public' ? config.S3_BUCKET_PUBLIC : config.S3_BUCKET_PRIVATE;
 
   return {
     async presignPut(bucket, key, contentType, sizeBytes) {
@@ -72,7 +79,7 @@ export function createR2Storage(config: R2Config): FileStorage {
       return getSignedUrl(
         client,
         new GetObjectCommand({
-          Bucket: config.R2_BUCKET_PRIVATE,
+          Bucket: config.S3_BUCKET_PRIVATE,
           Key: key,
           ResponseContentType: contentType,
           ResponseContentDisposition: disposition,
@@ -105,7 +112,7 @@ export function createR2Storage(config: R2Config): FileStorage {
     async delete(bucket, key) {
       await client.send(new DeleteObjectCommand({ Bucket: name(bucket), Key: key }));
     },
-    publicUrl: (key) => `${config.R2_PUBLIC_BASE_URL.replace(/\/$/, '')}/${key}`,
+    publicUrl: (key) => `${config.S3_PUBLIC_BASE_URL.replace(/\/$/, '')}/${key}`,
   };
 }
 

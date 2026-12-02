@@ -67,3 +67,7 @@ export function showFieldErrors<T>(form: FormInstance<T>, error: unknown): boole
   form.setFields(fields as Parameters<FormInstance<T>['setFields']>[0]);
   return fields.length > 0;
 }
+
+/** ¿El error es «tiene turnos futuros»? Ahí se ofrece reasignar en vez de mostrar el error. */
+export const hasFutureBookings = (error: Error) =>
+  error instanceof ApiError && error.code === 'HAS_FUTURE_BOOKINGS';
