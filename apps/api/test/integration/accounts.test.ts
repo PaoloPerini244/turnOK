@@ -1,21 +1,17 @@
 import { randomUUID } from 'node:crypto';
-import { pino } from 'pino';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { createApp } from '../../src/app.ts';
-import { checkDatabase, createDatabase } from '../../src/db/database.ts';
+import { createDatabase } from '../../src/db/database.ts';
 import { migrateToLatest } from '../../src/db/migrator.ts';
 import { defaultAuthLimits, type AuthLimits } from '../../src/modules/accounts/routes.ts';
-import { createAccountsService } from '../../src/modules/accounts/service.ts';
 import { createMemoryMailSender } from '../../src/modules/notifications/mail.ts';
 import { createJobQueue, type JobQueue } from '../../src/modules/notifications/queue.ts';
+import { buildTestApp, logger } from './harness.ts';
 
 // Corre en GitHub Actions contra el Postgres temporal del job (nunca contra Neon).
 const url = process.env.DATABASE_URL_DIRECT ?? process.env.DATABASE_URL;
 if (!url) throw new Error('Falta DATABASE_URL_DIRECT para los tests de integración');
 
-const appUrl = 'http://localhost:5180';
-const logger = pino({ level: 'silent' });
 const db = createDatabase(url, { max: 4 });
 const mails = createMemoryMailSender();
 const leakedPassword = 'contraseña filtrada';
@@ -26,25 +22,13 @@ const relaxed = Object.fromEntries(
 ) as AuthLimits;
 
 function buildApp(authLimits: AuthLimits = relaxed) {
-  const accounts = createAccountsService({
+  return buildTestApp({
     db,
     queue,
-    mailSender: mails,
-    logger,
-    appUrl,
-    tokenSecret: 'x'.repeat(32),
+    mails,
+    authLimits,
     isPasswordPwned: (password) => Promise.resolve(password === leakedPassword),
   });
-  return {
-    accounts,
-    app: createApp({
-      logger,
-      accounts,
-      appUrl,
-      authLimits,
-      checkDatabase: () => checkDatabase(db),
-    }),
-  };
 }
 
 let app: ReturnType<typeof buildApp>['app'];
@@ -54,7 +38,7 @@ beforeAll(async () => {
   if (error) throw error;
   queue = await createJobQueue(url, logger);
   const built = buildApp();
-  for (const [name, handler] of Object.entries(built.accounts.jobHandlers)) {
+  for (const [name, handler] of Object.entries(built.jobHandlers)) {
     await queue.register(name, handler);
   }
   app = built.app;

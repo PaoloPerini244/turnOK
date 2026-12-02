@@ -67,6 +67,18 @@ export const userSchema = z.object({
 });
 export type User = z.infer<typeof userSchema>;
 
-/** Respuesta de `GET /me`. Los negocios del usuario se suman con el Hito 2. */
-export const meSchema = z.object({ user: userSchema });
+export const memberRoleSchema = z.enum(['ADMIN', 'STAFF']);
+export type MemberRole = z.infer<typeof memberRoleSchema>;
+
+/** Negocio en el que la persona es miembro, con su rol. */
+export const membershipSchema = z.object({
+  businessId: z.string(),
+  name: z.string(),
+  slug: z.string(),
+  role: memberRoleSchema,
+});
+export type Membership = z.infer<typeof membershipSchema>;
+
+/** Respuesta de `GET /me` (y de registro y login): la persona y sus negocios. */
+export const meSchema = z.object({ user: userSchema, businesses: z.array(membershipSchema) });
 export type Me = z.infer<typeof meSchema>;

@@ -3,9 +3,18 @@ import request from 'supertest';
 import { describe, expect, it } from 'vitest';
 import { createApp } from './app.ts';
 import type { AccountsService } from './modules/accounts/service.ts';
+import type { AvailabilityService } from './modules/availability/service.ts';
+import type { BusinessesService } from './modules/businesses/service.ts';
+import type { CatalogService } from './modules/catalog/service.ts';
 
-// Estos tests no tocan las cuentas.
-const noAccounts = { accounts: {} as AccountsService, appUrl: 'http://localhost:5180' };
+// Estos tests no tocan las cuentas ni los negocios.
+const noAccounts = {
+  accounts: {} as AccountsService,
+  businesses: {} as BusinessesService,
+  catalog: {} as CatalogService,
+  availability: {} as AvailabilityService,
+  appUrl: 'http://localhost:5180',
+};
 
 const logger = pino({ level: 'silent' });
 const up = () => Promise.resolve();

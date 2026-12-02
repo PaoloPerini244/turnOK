@@ -4,6 +4,10 @@ import { checkDatabase, createDatabase } from './db/database.ts';
 import { createLogger } from './logger.ts';
 import { createPwnedCheck } from './modules/accounts/passwords.ts';
 import { createAccountsService } from './modules/accounts/service.ts';
+import { createAvailabilityService } from './modules/availability/service.ts';
+import { createBusinessesService } from './modules/businesses/service.ts';
+import { createCatalogService } from './modules/catalog/service.ts';
+import { createR2Storage } from './modules/files/storage.ts';
 import { createMailSender } from './modules/notifications/mail.ts';
 import { createJobQueue } from './modules/notifications/queue.ts';
 
@@ -13,16 +17,57 @@ const db = createDatabase(config.DATABASE_URL);
 // pg-boss va por la conexión directa (sin pooler), como las migraciones.
 const queue = await createJobQueue(config.DATABASE_URL_DIRECT, logger);
 
+const mailSender = createMailSender(config, logger);
 const accounts = createAccountsService({
   db,
   queue,
-  mailSender: createMailSender(config, logger),
+  mailSender,
   logger,
   appUrl: config.APP_URL,
   tokenSecret: config.SESSION_SECRET,
   isPasswordPwned: createPwnedCheck(logger),
 });
-for (const [name, handler] of Object.entries(accounts.jobHandlers)) {
+// R2 es opcional en desarrollo: sin él, las subidas responden 503 (ver config.ts).
+const {
+  R2_ACCOUNT_ID,
+  R2_ACCESS_KEY_ID,
+  R2_SECRET_ACCESS_KEY,
+  R2_BUCKET_PUBLIC,
+  R2_BUCKET_PRIVATE,
+  R2_PUBLIC_BASE_URL,
+} = config;
+const storage =
+  R2_ACCOUNT_ID &&
+  R2_ACCESS_KEY_ID &&
+  R2_SECRET_ACCESS_KEY &&
+  R2_BUCKET_PUBLIC &&
+  R2_BUCKET_PRIVATE &&
+  R2_PUBLIC_BASE_URL
+    ? createR2Storage({
+        R2_ACCOUNT_ID,
+        R2_ACCESS_KEY_ID,
+        R2_SECRET_ACCESS_KEY,
+        R2_BUCKET_PUBLIC,
+        R2_BUCKET_PRIVATE,
+        R2_PUBLIC_BASE_URL,
+      })
+    : undefined;
+const businesses = createBusinessesService({
+  db,
+  queue,
+  mailSender,
+  logger,
+  appUrl: config.APP_URL,
+  tokenSecret: config.SESSION_SECRET,
+  storage,
+});
+const catalog = createCatalogService({ db });
+const availability = createAvailabilityService({ db });
+
+for (const [name, handler] of Object.entries({
+  ...accounts.jobHandlers,
+  ...businesses.jobHandlers,
+})) {
   await queue.register(name, handler);
 }
 // Lo que quedó pendiente de la corrida anterior sale al arrancar.
@@ -31,6 +76,9 @@ void queue.drain();
 const app = createApp({
   logger,
   accounts,
+  businesses,
+  catalog,
+  availability,
   appUrl: config.APP_URL,
   checkDatabase: () => checkDatabase(db),
   publicFilesUrl: config.R2_PUBLIC_BASE_URL,

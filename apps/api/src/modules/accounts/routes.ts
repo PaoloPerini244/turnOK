@@ -6,6 +6,7 @@ import {
   updateMeInputSchema,
   verifyEmailInputSchema,
   type Me,
+  type Membership,
 } from '@turnok/shared';
 import {
   Router,
@@ -38,6 +39,32 @@ export interface AccountRoutesDeps {
   accounts: AccountsService;
   appUrl: string;
   limits?: AuthLimits | undefined;
+  requireAuth: RequestHandler;
+  /** Negocios de la persona para `/me` (los da el módulo businesses). */
+  membershipsOf: (userId: string) => Promise<Membership[]>;
+}
+
+export function sessionCookieOptions(appUrl: string): CookieOptions {
+  return {
+    httpOnly: true,
+    secure: new URL(appUrl).protocol === 'https:',
+    sameSite: 'lax',
+    path: '/',
+    maxAge: SESSION_TTL_MS,
+  };
+}
+
+/** Exige sesión: deja el usuario en `res.locals.auth` (ver `authOf`) y renueva la cookie. */
+export function createRequireAuth(accounts: AccountsService, appUrl: string): RequestHandler {
+  const cookieOptions = sessionCookieOptions(appUrl);
+  return async (req, res, next) => {
+    const token = readCookie(req.headers.cookie, COOKIE);
+    const auth = token ? await accounts.authenticate(token) : null;
+    if (!token || !auth) throw new AppError(401, 'UNAUTHENTICATED', 'Tenés que iniciar sesión');
+    if (auth.renewed) res.cookie(COOKIE, token, cookieOptions);
+    res.locals.auth = { ...auth, token };
+    next();
+  };
 }
 
 /** Usuario de la sesión: solo existe en rutas detrás de `requireAuth`. */
@@ -49,26 +76,13 @@ export function accountRoutes({
   accounts,
   appUrl,
   limits = defaultAuthLimits,
+  requireAuth,
+  membershipsOf,
 }: AccountRoutesDeps): Router {
   const router = Router();
-  const cookieOptions: CookieOptions = {
-    httpOnly: true,
-    secure: new URL(appUrl).protocol === 'https:',
-    sameSite: 'lax',
-    path: '/',
-    maxAge: SESSION_TTL_MS,
-  };
+  const cookieOptions = sessionCookieOptions(appUrl);
   const setSession = (res: Response, token: string) => res.cookie(COOKIE, token, cookieOptions);
   const meta = (req: Request) => ({ ip: req.ip, userAgent: req.get('user-agent') });
-
-  const requireAuth: RequestHandler = async (req, res, next) => {
-    const token = readCookie(req.headers.cookie, COOKIE);
-    const auth = token ? await accounts.authenticate(token) : null;
-    if (!token || !auth) throw new AppError(401, 'UNAUTHENTICATED', 'Tenés que iniciar sesión');
-    if (auth.renewed) setSession(res, token);
-    res.locals.auth = { ...auth, token };
-    next();
-  };
 
   // Nada de lo que tiene sesión se guarda en cachés.
   router.use(['/auth', '/me'], (_req, res, next) => {
@@ -80,7 +94,7 @@ export function accountRoutes({
     const input = registerInputSchema.parse(req.body);
     const { user, token } = await accounts.register(input, meta(req));
     setSession(res, token);
-    const body: Me = { user };
+    const body: Me = { user, businesses: [] };
     res.status(201).json(body);
   });
 
@@ -108,7 +122,7 @@ export function accountRoutes({
       const input = loginInputSchema.parse(req.body);
       const { user, token } = await accounts.login(input, meta(req));
       setSession(res, token);
-      const body: Me = { user };
+      const body: Me = { user, businesses: await membershipsOf(user.id) };
       res.json(body);
     },
   );
@@ -138,14 +152,16 @@ export function accountRoutes({
     res.sendStatus(204);
   });
 
-  router.get('/me', requireAuth, (_req, res) => {
-    const body: Me = { user: authOf(res).user };
+  router.get('/me', requireAuth, async (_req, res) => {
+    const { user } = authOf(res);
+    const body: Me = { user, businesses: await membershipsOf(user.id) };
     res.json(body);
   });
 
   router.patch('/me', requireAuth, async (req, res) => {
     const changes = updateMeInputSchema.parse(req.body);
-    const body: Me = { user: await accounts.updateMe(authOf(res).user.id, changes) };
+    const user = await accounts.updateMe(authOf(res).user.id, changes);
+    const body: Me = { user, businesses: await membershipsOf(user.id) };
     res.json(body);
   });
 
