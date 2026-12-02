@@ -2,6 +2,7 @@ import { pino } from 'pino';
 import request from 'supertest';
 import { describe, expect, it } from 'vitest';
 import { createApp } from './app.ts';
+import { createLogger } from './logger.ts';
 import type { AccountsService } from './modules/accounts/service.ts';
 import type { AvailabilityService } from './modules/availability/service.ts';
 import type { BookingsService } from './modules/bookings/service.ts';
@@ -142,5 +143,30 @@ describe('API base', () => {
       .set('X-Cron-Secret', 's'.repeat(32));
     expect(res.status).toBe(500);
     expect(res.body).toMatchObject({ reminders: 3, oldReceipts: 0, failed: ['orphanFiles'] });
+  });
+
+  it('los logs no muestran el secreto del proxy, la IP del cliente ni tokens de la URL o del Referer', async () => {
+    const lines: string[] = [];
+    const sink = { write: (line: string) => lines.push(line) };
+    const token = 't'.repeat(43);
+    const app = createApp({
+      ...noAccounts,
+      bookings: { getByToken: () => Promise.resolve({}) } as unknown as BookingsService,
+      logger: createLogger({ LOG_LEVEL: 'info', NODE_ENV: 'test' }, sink),
+      checkDatabase: up,
+      proxySecret: 'p'.repeat(32),
+    });
+    const res = await request(app)
+      .get(`/api/v1/public/bookings/${token}`)
+      .set('X-Proxy-Secret', 'p'.repeat(32))
+      .set('X-Client-IP', '203.0.113.7')
+      .set('Referer', 'https://turnok.pages.dev/restablecer-clave?token=secreto-del-referer');
+    expect(res.status).toBe(200);
+    const log = lines.join('');
+    expect(log).toContain('/api/v1/public/bookings/[oculto]');
+    expect(log).not.toContain(token);
+    expect(log).not.toContain('p'.repeat(32));
+    expect(log).not.toContain('203.0.113.7');
+    expect(log).not.toContain('secreto-del-referer');
   });
 });

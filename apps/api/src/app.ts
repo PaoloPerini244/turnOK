@@ -3,6 +3,7 @@ import express, { type Express } from 'express';
 import helmet from 'helmet';
 import type { Logger } from 'pino';
 import { pinoHttp } from 'pino-http';
+import { maskUrl } from './logger.ts';
 import { errorHandler, notFoundHandler } from './http/errors.ts';
 import { originCheck } from './http/origin-check.ts';
 import { proxyGate } from './http/proxy-gate.ts';
@@ -73,6 +74,7 @@ export function createApp({
   app.use(
     pinoHttp({
       logger,
+      serializers: { req: (req: { url: string }) => ({ ...req, url: maskUrl(req.url) }) },
       genReqId: (req, res) => {
         const incoming = req.headers['x-request-id'];
         const id =
