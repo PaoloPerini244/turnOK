@@ -65,6 +65,7 @@ export function TeamSection() {
             render: (_, m) => (
               <Select
                 size="small"
+                aria-label={`Rol de ${m.name}`}
                 value={m.role}
                 options={roleOptions}
                 onChange={(role) =>
@@ -81,6 +82,7 @@ export function TeamSection() {
             render: (_, m) => (
               <Select
                 size="small"
+                aria-label={`Recurso de ${m.name}`}
                 style={{ minWidth: 140 }}
                 value={m.resourceId ?? ''}
                 options={resourceOptions}

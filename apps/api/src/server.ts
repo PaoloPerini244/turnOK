@@ -8,7 +8,9 @@ import { createAvailabilityService } from './modules/availability/service.ts';
 import { createBookingsService } from './modules/bookings/service.ts';
 import { createBusinessesService } from './modules/businesses/service.ts';
 import { createCatalogService } from './modules/catalog/service.ts';
+import { relaxedAuthLimits } from './modules/accounts/routes.ts';
 import { createFilesCleanup } from './modules/files/cleanup.ts';
+import { createPrivacyService } from './modules/privacy/service.ts';
 import { createR2Storage } from './modules/files/storage.ts';
 import { createMailSender } from './modules/notifications/mail.ts';
 import { createJobQueue } from './modules/notifications/queue.ts';
@@ -88,6 +90,7 @@ void queue.drain();
 
 const app = createApp({
   logger,
+  ...(config.NODE_ENV === 'test' && { authLimits: relaxedAuthLimits }),
   accounts,
   businesses,
   catalog,
@@ -95,6 +98,7 @@ const app = createApp({
   bookings,
   payments,
   files: createFilesCleanup({ db, logger, storage }),
+  privacy: createPrivacyService({ db, logger, storage }),
   cronSecret: config.CRON_SECRET,
   drainQueue: () => queue.drain(),
   appUrl: config.APP_URL,

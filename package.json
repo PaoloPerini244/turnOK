@@ -17,6 +17,7 @@
     "format": "prettier --write .",
     "test": "pnpm -r run test",
     "test:integration": "pnpm --filter @turnok/api run test:integration",
+    "test:e2e": "pnpm --filter @turnok/e2e run e2e",
     "db:migrate": "pnpm --filter @turnok/api run db:migrate",
     "mail:ethereal": "pnpm --filter @turnok/api run mail:ethereal"
   },

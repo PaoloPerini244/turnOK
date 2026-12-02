@@ -54,16 +54,17 @@ export const useLogin = () =>
     apiRequest('/auth/login', { method: 'POST', body: input, schema: meSchema }),
   );
 
-export function useLogout() {
-  const queryClient = useQueryClient();
-  return useMutation({
+/** Cierra la sesión; después la pantalla recarga la app en el inicio. */
+export const useLogout = () =>
+  useMutation({
     mutationFn: () => apiRequest('/auth/logout', { method: 'POST' }),
-    onSuccess: () => {
-      queryClient.setQueryData(meKey, null);
-      queryClient.removeQueries({ predicate: (query) => query.queryKey[0] !== meKey[0] });
-    },
   });
-}
+
+/** Borra la cuenta (pide la contraseña); después la pantalla recarga la app en el inicio. */
+export const useDeleteAccount = () =>
+  useMutation({
+    mutationFn: (password: string) => apiRequest('/me', { method: 'DELETE', body: { password } }),
+  });
 
 export const useVerifyEmail = () =>
   useSessionMutation((token: string) =>

@@ -19,6 +19,7 @@ import type { FilesCleanup } from './modules/files/cleanup.ts';
 import { healthRoutes, type HealthDeps } from './modules/health/routes.ts';
 import { receiptRoutes } from './modules/payments/routes.ts';
 import type { PaymentsService } from './modules/payments/service.ts';
+import type { PrivacyService } from './modules/privacy/service.ts';
 
 export interface AppDeps extends HealthDeps {
   logger: Logger;
@@ -29,6 +30,7 @@ export interface AppDeps extends HealthDeps {
   bookings: BookingsService;
   payments: PaymentsService;
   files: FilesCleanup;
+  privacy: PrivacyService;
   /** Secreto de `POST /internal/cron` (lo manda el Cloudflare Worker). */
   cronSecret: string;
   /** Procesa la cola de trabajos al final de las tareas programadas. */
@@ -53,6 +55,7 @@ export function createApp({
   bookings,
   payments,
   files,
+  privacy,
   cronSecret,
   drainQueue,
   appUrl,
@@ -116,6 +119,7 @@ export function createApp({
   api.use(
     accountRoutes({
       accounts,
+      privacy,
       appUrl,
       limits: authLimits,
       requireAuth,

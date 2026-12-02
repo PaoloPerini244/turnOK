@@ -15,13 +15,21 @@ import {
   Form,
   Input,
   Layout,
+  Modal,
   Spin,
   Typography,
 } from 'antd';
 import { Link, Navigate, useNavigate } from 'react-router';
-import { useLogout, useMe, useResendVerification, useUpdateMe } from '../api/accounts.ts';
-import { showFieldErrors } from '../api/client.ts';
+import {
+  useDeleteAccount,
+  useLogout,
+  useMe,
+  useResendVerification,
+  useUpdateMe,
+} from '../api/accounts.ts';
+import { ApiError, showFieldErrors } from '../api/client.ts';
 import { zodRule } from '../forms.ts';
+import { useState } from 'react';
 
 export function AccountPage() {
   const me = useMe();
@@ -70,7 +78,12 @@ function Account({ user, businesses }: { user: User; businesses: Membership[] })
             <Button onClick={() => void navigate('/mis-turnos')}>Mis turnos</Button>
             <Button
               loading={logout.isPending}
-              onClick={() => logout.mutate(undefined, { onSuccess: () => void navigate('/') })}
+              onClick={async () => {
+                await logout.mutateAsync();
+                // Recarga completa: no queda nada de la sesión en memoria ni en la caché. Con
+                // navigate + vaciar la caché, esta pantalla mandaba a «Entrar» antes de salir.
+                window.location.assign('/');
+              }}
             >
               Salir
             </Button>
@@ -147,8 +160,76 @@ function Account({ user, businesses }: { user: User; businesses: Membership[] })
               </Button>
             </Form>
           </Card>
+
+          <PrivacyCard />
         </Flex>
       </Layout.Content>
     </Layout>
+  );
+}
+
+/** Derechos sobre los datos (🔐 Seguridad › Privacidad): descargarlos y borrar la cuenta. */
+function PrivacyCard() {
+  const [open, setOpen] = useState(false);
+  const [form] = Form.useForm<{ password: string }>();
+  const remove = useDeleteAccount();
+  const { message } = App.useApp();
+
+  const onDelete = async ({ password }: { password: string }) => {
+    try {
+      await remove.mutateAsync(password);
+    } catch (error) {
+      if (error instanceof ApiError && error.code === 'FORBIDDEN') {
+        form.setFields([{ name: 'password', errors: [error.message] }]);
+      } else {
+        void message.error(error instanceof Error ? error.message : 'No se pudo borrar la cuenta');
+        setOpen(false);
+      }
+      return;
+    }
+    // Recarga completa: no queda nada de la sesión en memoria ni en la caché de consultas.
+    window.location.assign('/');
+  };
+
+  return (
+    <Card title="Mis datos">
+      <Flex vertical gap="middle" align="start">
+        <Typography.Text>
+          Podés descargar todo lo que turnOK guarda de vos: tu cuenta, tus turnos y tus fichas en
+          cada negocio.
+        </Typography.Text>
+        <Button href="/api/v1/me/export" download>
+          Descargar mis datos
+        </Button>
+        <Typography.Text>
+          Si borrás la cuenta, los negocios conservan tus turnos pasados sin tu nombre ni tus datos
+          de contacto, y tus comprobantes se borran. Antes tenés que cancelar los turnos que tengas
+          por venir.
+        </Typography.Text>
+        <Button danger onClick={() => setOpen(true)}>
+          Borrar mi cuenta
+        </Button>
+      </Flex>
+      <Modal
+        title="Borrar mi cuenta"
+        open={open}
+        okText="Borrar para siempre"
+        okButtonProps={{ danger: true, loading: remove.isPending }}
+        cancelText="Cancelar"
+        onOk={() => form.submit()}
+        onCancel={() => setOpen(false)}
+        destroyOnHidden
+      >
+        <Form form={form} layout="vertical" onFinish={onDelete} requiredMark={false}>
+          <Form.Item
+            name="password"
+            label="Escribí tu contraseña para confirmar"
+            rules={[{ required: true, message: 'Escribí tu contraseña' }]}
+          >
+            <Input.Password autoComplete="current-password" />
+          </Form.Item>
+        </Form>
+      </Modal>
+    </Card>
   );
 }

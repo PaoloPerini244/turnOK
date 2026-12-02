@@ -27,6 +27,7 @@ import type { Database, MemberRole } from '../../db/schema.ts';
 import { leaveTenantRole, withTenant } from '../../db/tenant.ts';
 import { AppError } from '../../http/errors.ts';
 import { hashToken, newToken } from '../accounts/tokens.ts';
+import { changedFields, recordAudit } from '../audit/log.ts';
 import { findFutureBookings } from '../bookings/future.ts';
 import { normalizePhoto, sniffImageType } from '../files/images.ts';
 import type { FileStorage } from '../files/storage.ts';
@@ -89,6 +90,18 @@ function toSettings(row: SettingsRow): Settings {
 
 export type BusinessesService = ReturnType<typeof createBusinessesService>;
 
+/** Configuración de cobro y datos de transferencia: sus cambios se auditan. */
+const PAYMENT_SETTINGS_FIELDS = [
+  'paymentMode',
+  'depositKind',
+  'depositValue',
+  'depositPolicyText',
+  'paymentWindowMinutes',
+  'transferAlias',
+  'transferCbu',
+  'transferHolder',
+] as const;
+
 export function createBusinessesService(deps: BusinessesDeps) {
   const { db, queue, mailSender, logger, appUrl, tokenSecret, storage } = deps;
   const now = deps.now ?? (() => new Date());
@@ -117,6 +130,11 @@ export function createBusinessesService(deps: BusinessesDeps) {
       photoUrl,
     };
   }
+
+  const actor = (member: Member) => ({
+    businessId: member.businessId,
+    actorUserId: member.userId,
+  });
 
   const tenant = <T>(member: Member, fn: (trx: Kysely<Database>) => Promise<T>) =>
     withTenant(db, member, fn);
@@ -229,7 +247,8 @@ export function createBusinessesService(deps: BusinessesDeps) {
     ): Promise<Settings> {
       authorize(member, 'business:update');
       return tenant(member, async (trx) => {
-        const next = { ...toSettings(await repo.findSettings(trx, member.businessId)), ...input };
+        const before = toSettings(await repo.findSettings(trx, member.businessId));
+        const next = { ...before, ...input };
         const problems = settingsProblems(next);
         if (problems.length > 0) {
           throw new AppError(422, 'VALIDATION_ERROR', 'Datos inválidos', problems);
@@ -252,7 +271,18 @@ export function createBusinessesService(deps: BusinessesDeps) {
           transfer_cbu: next.transferCbu,
           transfer_holder: next.transferHolder,
         });
-        return toSettings(row);
+        const after = toSettings(row);
+        const changes = changedFields(before, after, PAYMENT_SETTINGS_FIELDS);
+        if (Object.keys(changes).length > 0) {
+          await recordAudit(trx, {
+            ...actor(member),
+            action: 'settings.payment_updated',
+            entityType: 'business',
+            entityId: member.businessId,
+            data: { changes },
+          });
+        }
+        return after;
       });
     },
 
@@ -281,11 +311,33 @@ export function createBusinessesService(deps: BusinessesDeps) {
         if (input.role === 'STAFF' && (await isLastAdmin(trx, member.businessId, userId))) {
           throw lastAdmin();
         }
+        const before = await trx
+          .selectFrom('business_members')
+          .select(['role', 'resource_id'])
+          .where('user_id', '=', userId)
+          .executeTakeFirst();
         const updated = await repo.updateMember(trx, member.businessId, userId, {
           ...(input.role && { role: fromRole(input.role) }),
           ...(input.resourceId !== undefined && { resource_id: input.resourceId }),
         });
-        if (!updated) throw new AppError(404, 'NOT_FOUND', 'No encontrado');
+        if (!before || !updated) throw new AppError(404, 'NOT_FOUND', 'No encontrado');
+        const changes = changedFields(
+          { role: toRole(before.role), resourceId: before.resource_id },
+          {
+            role: input.role ?? toRole(before.role),
+            resourceId: input.resourceId !== undefined ? input.resourceId : before.resource_id,
+          },
+          ['role', 'resourceId'],
+        );
+        if (Object.keys(changes).length > 0) {
+          await recordAudit(trx, {
+            ...actor(member),
+            action: 'member.updated',
+            entityType: 'user',
+            entityId: userId,
+            data: { changes },
+          });
+        }
       });
     },
 
@@ -311,6 +363,12 @@ export function createBusinessesService(deps: BusinessesDeps) {
           }
         }
         await repo.updateMember(trx, member.businessId, userId, { archived_at: now() });
+        await recordAudit(trx, {
+          ...actor(member),
+          action: 'member.archived',
+          entityType: 'user',
+          entityId: userId,
+        });
       });
     },
 
@@ -356,6 +414,13 @@ export function createBusinessesService(deps: BusinessesDeps) {
           })
           .returning(repo.invitationColumns)
           .executeTakeFirstOrThrow();
+        await recordAudit(trx, {
+          ...actor(member),
+          action: 'invitation.created',
+          entityType: 'invitation',
+          entityId: row.id,
+          data: { email: input.email, role: input.role },
+        });
         await leaveTenantRole(trx);
         await queue.send(trx, jobs.invitationCreated, { invitationId: row.id });
         return row;
@@ -366,14 +431,22 @@ export function createBusinessesService(deps: BusinessesDeps) {
 
     async revokeInvitation(member: Member, invitationId: string): Promise<void> {
       authorize(member, 'members:manage');
-      const deleted = await tenant(member, (trx) =>
-        trx
+      await tenant(member, async (trx) => {
+        const deleted = await trx
           .deleteFrom('invitations')
           .where('id', '=', invitationId)
           .where('accepted_at', 'is', null)
-          .executeTakeFirst(),
-      );
-      if (deleted.numDeletedRows === 0n) throw new AppError(404, 'NOT_FOUND', 'No encontrado');
+          .returning('email')
+          .executeTakeFirst();
+        if (!deleted) throw new AppError(404, 'NOT_FOUND', 'No encontrado');
+        await recordAudit(trx, {
+          ...actor(member),
+          action: 'invitation.revoked',
+          entityType: 'invitation',
+          entityId: invitationId,
+          data: { email: deleted.email },
+        });
+      });
     },
 
     /** La acepta solo la cuenta con el mail invitado, ya verificado. */
@@ -426,6 +499,14 @@ export function createBusinessesService(deps: BusinessesDeps) {
           user_id: user.id,
           role: invitation.role,
           resource_id: invitation.resource_id,
+        });
+        await recordAudit(trx, {
+          businessId: invitation.business_id,
+          actorUserId: user.id,
+          action: 'invitation.accepted',
+          entityType: 'invitation',
+          entityId: invitation.id,
+          data: { email: invitation.email, role: toRole(invitation.role) },
         });
       });
       return {

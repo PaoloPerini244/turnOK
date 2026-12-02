@@ -19,6 +19,7 @@ import { z } from 'zod';
 import type { BookingStatus as DbStatus, Database } from '../../db/schema.ts';
 import { leaveTenantRole, withTenant } from '../../db/tenant.ts';
 import { AppError } from '../../http/errors.ts';
+import { recordAudit } from '../audit/log.ts';
 import { hashToken, newToken } from '../accounts/tokens.ts';
 import {
   addLocalDays,
@@ -850,6 +851,14 @@ export function createBookingsService({
         const row = await loadBooking(trx, { id });
         if (!row) throw notFound();
         await transition(trx, row, 'cancel', { cancelled_by: 'business', cancel_reason: reason });
+        await recordAudit(trx, {
+          businessId: member.businessId,
+          actorUserId: member.userId,
+          action: 'booking.cancelled',
+          entityType: 'booking',
+          entityId: row.id,
+          data: { startsAt: row.starts_at.toISOString(), reason },
+        });
         await trackEvent(trx, row.business_id, 'booking_cancelled', { by: 'business' });
         await leaveTenantRole(trx);
         await notify(trx, row.id, 'cancelled');
@@ -1051,14 +1060,21 @@ export function createBookingsService({
 
     async setBlocked(member: Member, id: string, blocked: boolean) {
       authorize(member, 'customers:block');
-      const result = await tenant(member, (trx) =>
-        trx
+      await tenant(member, async (trx) => {
+        const result = await trx
           .updateTable('business_customers')
           .set({ blocked_at: blocked ? now() : null, updated_at: now() })
           .where('id', '=', id)
-          .executeTakeFirst(),
-      );
-      if (result.numUpdatedRows === 0n) throw notFound();
+          .executeTakeFirst();
+        if (result.numUpdatedRows === 0n) throw notFound();
+        await recordAudit(trx, {
+          businessId: member.businessId,
+          actorUserId: member.userId,
+          action: blocked ? 'customer.blocked' : 'customer.unblocked',
+          entityType: 'customer',
+          entityId: id,
+        });
+      });
     },
 
     // Tareas programadas (las llama `POST /internal/cron`).

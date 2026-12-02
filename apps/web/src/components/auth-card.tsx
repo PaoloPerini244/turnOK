@@ -20,7 +20,7 @@ export function AuthCard({ title, children, footer }: AuthCardProps) {
           gap="middle"
           style={{ minHeight: '100vh', padding: 16 }}
         >
-          <Link to="/" aria-label="Ir al inicio">
+          <Link to="/">
             <Typography.Title level={3} style={{ margin: 0 }}>
               turnOK
             </Typography.Title>

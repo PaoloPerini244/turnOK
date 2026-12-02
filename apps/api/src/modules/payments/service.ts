@@ -18,6 +18,7 @@ import { formatInZone } from '../availability/slots.ts';
 import { jobs as bookingJobs } from '../bookings/service.ts';
 import type { BookingAction } from '../bookings/transitions.ts';
 import { nextStatus } from '../bookings/transitions.ts';
+import { recordAudit } from '../audit/log.ts';
 import { authorize, type Member } from '../businesses/policies.ts';
 import { isPdf, normalizeReceiptImage, sniffImageType } from '../files/images.ts';
 import type { FileStorage } from '../files/storage.ts';
@@ -81,24 +82,6 @@ export function createPaymentsService({
         updated_at: now(),
       })
       .where('id', '=', booking.id)
-      .execute();
-  }
-
-  function audit(
-    trx: Kysely<Database>,
-    member: Member,
-    entry: { action: string; entityType: string; entityId: string; data: object },
-  ) {
-    return trx
-      .insertInto('audit_log')
-      .values({
-        business_id: member.businessId,
-        actor_user_id: member.userId,
-        action: entry.action,
-        entity_type: entry.entityType,
-        entity_id: entry.entityId,
-        data: JSON.stringify(entry.data),
-      })
       .execute();
   }
 
@@ -367,7 +350,9 @@ export function createPaymentsService({
             cancel_reason: decision.reason,
           });
         }
-        await audit(trx, member, {
+        await recordAudit(trx, {
+          businessId: member.businessId,
+          actorUserId: member.userId,
           action: decision.approve ? 'receipt.approved' : 'receipt.rejected',
           entityType: 'payment_receipt',
           entityId: id,

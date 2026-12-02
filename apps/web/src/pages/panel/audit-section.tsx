@@ -8,7 +8,42 @@ import { usePanel } from './panel-context.ts';
 const actionLabels: Record<string, string> = {
   'receipt.approved': 'Aprobó un comprobante',
   'receipt.rejected': 'Rechazó un comprobante',
+  'booking.cancelled': 'Canceló un turno',
+  'customer.blocked': 'Bloqueó a un cliente',
+  'customer.unblocked': 'Desbloqueó a un cliente',
+  'settings.payment_updated': 'Cambió la configuración de cobro',
+  'member.updated': 'Cambió el rol o el recurso de un miembro',
+  'member.archived': 'Archivó a un miembro',
+  'invitation.created': 'Invitó a una persona',
+  'invitation.revoked': 'Canceló una invitación',
+  'invitation.accepted': 'Aceptó una invitación',
 };
+
+const fieldLabels: Record<string, string> = {
+  paymentMode: 'modo de cobro',
+  depositKind: 'tipo de seña',
+  depositValue: 'valor de la seña',
+  depositPolicyText: 'política de seña',
+  paymentWindowMinutes: 'plazo para pagar',
+  transferAlias: 'alias',
+  transferCbu: 'CBU',
+  transferHolder: 'titular',
+  role: 'rol',
+  resourceId: 'recurso',
+};
+
+/** Lo más útil de cada movimiento: el motivo, el mail o qué campos cambiaron. */
+function detail(entry: AuditEntry): string {
+  const { reason, email, changes } = entry.data;
+  if (typeof reason === 'string') return reason;
+  if (typeof email === 'string') return email;
+  if (changes && typeof changes === 'object') {
+    return Object.keys(changes)
+      .map((key) => fieldLabels[key] ?? key)
+      .join(', ');
+  }
+  return '';
+}
 
 /** Auditoría del negocio (solo se agrega): quién hizo qué y cuándo. */
 export function AuditSection() {
@@ -33,11 +68,7 @@ export function AuditSection() {
           { title: 'Cuándo', key: 'when', render: (_, e) => whenLabel(e.createdAt) },
           { title: 'Quién', key: 'who', render: (_, e) => e.actorName ?? '—' },
           { title: 'Qué', key: 'what', render: (_, e) => actionLabels[e.action] ?? e.action },
-          {
-            title: 'Detalle',
-            key: 'detail',
-            render: (_, e) => (typeof e.data.reason === 'string' ? e.data.reason : ''),
-          },
+          { title: 'Detalle', key: 'detail', render: (_, e) => detail(e) },
         ]}
       />
       <Flex gap="small">
