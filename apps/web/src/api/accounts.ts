@@ -65,16 +65,20 @@ export function useLogout() {
   });
 }
 
-/** Borra la cuenta (pide la contraseña) y deja la app como después de salir. */
+/**
+ * Borra la cuenta (pide la contraseña). Devuelve `forget` para dejar la app como después de salir:
+ * se llama después de navegar, si no la pantalla protegida manda a «Entrar» antes.
+ */
 export function useDeleteAccount() {
   const queryClient = useQueryClient();
-  return useMutation({
+  const mutation = useMutation({
     mutationFn: (password: string) => apiRequest('/me', { method: 'DELETE', body: { password } }),
-    onSuccess: () => {
-      queryClient.setQueryData(meKey, null);
-      queryClient.removeQueries({ predicate: (query) => query.queryKey[0] !== meKey[0] });
-    },
   });
+  const forget = () => {
+    queryClient.setQueryData(meKey, null);
+    queryClient.removeQueries({ predicate: (query) => query.queryKey[0] !== meKey[0] });
+  };
+  return { ...mutation, forget };
 }
 
 export const useVerifyEmail = () =>

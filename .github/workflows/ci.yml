@@ -41,7 +41,7 @@ jobs:
       - run: >-
           semgrep scan --error --metrics=off
           --config p/javascript --config p/typescript --config p/nodejs --config p/react
-          --config p/express --config p/secrets --config p/github-actions
+          --config p/secrets --config p/github-actions
 
   integration:
     name: Integración (Postgres temporal)

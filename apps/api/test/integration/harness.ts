@@ -3,7 +3,7 @@ import type { Kysely } from 'kysely';
 import { createApp } from '../../src/app.ts';
 import { checkDatabase } from '../../src/db/database.ts';
 import type { Database } from '../../src/db/schema.ts';
-import { defaultAuthLimits, type AuthLimits } from '../../src/modules/accounts/routes.ts';
+import { relaxedAuthLimits, type AuthLimits } from '../../src/modules/accounts/routes.ts';
 import { createAccountsService } from '../../src/modules/accounts/service.ts';
 import { createAvailabilityService } from '../../src/modules/availability/service.ts';
 import { createBookingsService } from '../../src/modules/bookings/service.ts';
@@ -22,9 +22,7 @@ export const logger = pino({ level: 'silent' });
 /** Límites de intentos que no molestan a los tests (los reales se prueban en accounts.test). */
 export const cronSecret = 'c'.repeat(32);
 
-export const relaxedLimits = Object.fromEntries(
-  Object.keys(defaultAuthLimits).map((key) => [key, { limit: 1000, windowMs: 60_000 }]),
-) as AuthLimits;
+export const relaxedLimits = relaxedAuthLimits;
 
 /** La API entera con dependencias de prueba (mails en memoria, R2 en memoria). */
 export function buildTestApp(deps: {

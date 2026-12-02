@@ -176,6 +176,7 @@ function PrivacyCard() {
       onSuccess: () => {
         void message.success('Borramos tu cuenta');
         void navigate('/');
+        remove.forget();
       },
       onError: (error) => {
         if (error instanceof ApiError && error.code === 'FORBIDDEN') {

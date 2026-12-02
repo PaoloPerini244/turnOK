@@ -35,6 +35,14 @@ export const defaultAuthLimits = {
 } satisfies Record<string, RateLimitRule>;
 export type AuthLimits = typeof defaultAuthLimits;
 
+/**
+ * Límites amplios para los tests (integración y E2E, con `NODE_ENV=test`): muchas cuentas desde
+ * la misma IP. Una APP_URL https no puede correr en modo test (ver `config.ts`).
+ */
+export const relaxedAuthLimits = Object.fromEntries(
+  Object.keys(defaultAuthLimits).map((key) => [key, { limit: 1000, windowMs: MINUTE }]),
+) as AuthLimits;
+
 const COOKIE = 'sid';
 
 export interface AccountRoutesDeps {
