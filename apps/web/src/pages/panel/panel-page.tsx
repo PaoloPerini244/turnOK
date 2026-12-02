@@ -6,6 +6,7 @@ import type { PanelContext } from './panel-context.ts';
 
 const sections = [
   { key: 'agenda', label: 'Agenda', adminOnly: false },
+  { key: 'comprobantes', label: 'Comprobantes', adminOnly: false },
   { key: 'clientes', label: 'Clientes', adminOnly: false },
   { key: '', label: 'Datos del negocio', adminOnly: false },
   { key: 'reglas', label: 'Reglas de reserva', adminOnly: false },
@@ -14,6 +15,7 @@ const sections = [
   { key: 'campos', label: 'Datos a pedir', adminOnly: false },
   { key: 'bloqueos', label: 'Bloqueos y feriados', adminOnly: false },
   { key: 'equipo', label: 'Equipo', adminOnly: true },
+  { key: 'auditoria', label: 'Auditoría', adminOnly: true },
 ];
 
 /** Panel del negocio: menú por sección y el contenido de la sección elegida. */

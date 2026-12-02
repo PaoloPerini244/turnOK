@@ -1,4 +1,4 @@
-import type { BookingStatus } from '@turnok/shared';
+import type { Booking, BookingStatus } from '@turnok/shared';
 
 /**
  * Las fechas de la API vienen con la zona del negocio (`2026-12-07T10:00:00-03:00`):
@@ -32,3 +32,11 @@ export const statusLabels: Record<BookingStatus, { text: string; color: string }
   CANCELLED: { text: 'Cancelado', color: 'default' },
   EXPIRED: { text: 'Vencido', color: 'default' },
 };
+
+/** Etiqueta del turno: si falta la seña pero ya subieron el comprobante, lo dice. */
+export function statusOf(booking: Pick<Booking, 'status' | 'receipt'>) {
+  if (booking.status === 'PENDING_PAYMENT' && booking.receipt?.status === 'PENDING_REVIEW') {
+    return { text: 'Comprobante en revisión', color: 'blue' };
+  }
+  return statusLabels[booking.status];
+}
