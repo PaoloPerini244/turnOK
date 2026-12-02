@@ -35,11 +35,15 @@ export function buildTestApp(deps: {
   now?: () => Date;
   /** Para simular pedidos que llegan por el proxy de Pages con la IP del cliente. */
   proxySecret?: string;
+  /** Los tests del segundo factor lo prenden; el resto no lo activa en cada administrador. */
+  requireAdminMfa?: boolean;
 }) {
   const { db, queue, mails } = deps;
   const common = { db, queue, mailSender: mails, logger, appUrl, tokenSecret: 'x'.repeat(32) };
   const accounts = createAccountsService({
     ...common,
+    mfaKey: 'm'.repeat(32),
+    ...(deps.now && { now: deps.now }),
     isPasswordPwned: deps.isPasswordPwned ?? (() => Promise.resolve(false)),
   });
   const businesses = createBusinessesService({ ...common, storage: deps.storage });
@@ -76,6 +80,7 @@ export function buildTestApp(deps: {
     appUrl,
     authLimits: deps.authLimits ?? relaxedLimits,
     proxySecret: deps.proxySecret,
+    requireAdminMfa: deps.requireAdminMfa ?? false,
     checkDatabase: () => checkDatabase(db),
   });
   return {

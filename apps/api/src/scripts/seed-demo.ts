@@ -30,7 +30,13 @@ function localTime(daysFromToday: number, hour: number, minute = 0): Date {
 
 async function upsertUser(trx: Transaction<Database>, email: string, name: string) {
   const passwordHash = await hashPassword(demoPassword);
-  const values = { name, password_hash: passwordHash, email_verified_at: new Date() };
+  // La contraseña de la demo es pública: el segundo factor no es obligatorio (D53).
+  const values = {
+    name,
+    password_hash: passwordHash,
+    email_verified_at: new Date(),
+    mfa_exempt: true,
+  };
   const existing = await trx
     .selectFrom('users')
     .select('id')

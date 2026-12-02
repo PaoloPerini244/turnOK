@@ -14,8 +14,39 @@ export interface UsersTable {
   name: string;
   phone: string | null;
   email_verified_at: Timestamp | null;
+  totp_secret: string | null;
+  totp_enabled_at: Timestamp | null;
+  /** `bigint`: pg lo devuelve como texto. */
+  totp_last_step: ColumnType<string | null, number | null, number | null>;
+  totp_pending_secret: string | null;
+  totp_pending_expires_at: Timestamp | null;
+  mfa_exempt: ColumnType<boolean, boolean | undefined, boolean>;
   created_at: DefaultTimestamp;
   updated_at: DefaultTimestamp;
+}
+
+export interface RecoveryCodesTable {
+  id: Generated<string>;
+  user_id: string;
+  code_hash: string;
+  used_at: Timestamp | null;
+  created_at: DefaultTimestamp;
+}
+
+export interface LoginChallengesTable {
+  id: Generated<string>;
+  token_hash: string;
+  user_id: string;
+  attempts: ColumnType<number, number | undefined, number>;
+  expires_at: Timestamp;
+  created_at: DefaultTimestamp;
+}
+
+export interface KnownLoginsTable {
+  user_id: string;
+  kind: 'device' | 'network';
+  value_hash: string;
+  last_seen_at: DefaultTimestamp;
 }
 
 export interface SessionsTable {
@@ -302,6 +333,9 @@ export interface Database {
   users: UsersTable;
   sessions: SessionsTable;
   email_tokens: EmailTokensTable;
+  recovery_codes: RecoveryCodesTable;
+  login_challenges: LoginChallengesTable;
+  known_logins: KnownLoginsTable;
   businesses: BusinessesTable;
   files: FilesTable;
   business_settings: BusinessSettingsTable;

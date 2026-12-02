@@ -40,6 +40,13 @@ EOF
 fi
 value() { grep "^$1=" "$ENV_FILE" | cut -d= -f2-; }
 
+# Clave de los segundos factores (Hito 16): se agrega una sola vez y no se cambia; si se pierde,
+# los códigos dejan de servir. Guardala también en el gestor de contraseñas.
+if ! grep -q '^MFA_KEY=' "$ENV_FILE"; then
+  echo "MFA_KEY=$(openssl rand -base64 33 | tr -d '\n')" >> "$ENV_FILE"
+  echo "✔ MFA_KEY agregada a $ENV_FILE (pegala en Render y guardala en el gestor de contraseñas)"
+fi
+
 # La API se conecta con turnok_api (mínimo privilegio, 🔐 Seguridad › Roles de la base), nunca con
 # el dueño. Necesita la migración 0008 aplicada (workflow «Deploy» o pnpm db:migrate).
 if ! grep -q '^DATABASE_URL=postgresql://turnok_api' "$ENV_FILE"; then

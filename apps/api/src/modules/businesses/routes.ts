@@ -32,6 +32,11 @@ export interface BusinessRoutesDeps {
   bookings: BookingsService;
   payments: PaymentsService;
   requireAuth: RequestHandler;
+  /**
+   * Un administrador sin segundo factor no entra al negocio (D53). Solo los tests de integración
+   * lo apagan, para no activar el segundo factor en cada caso.
+   */
+  requireAdminMfa?: boolean;
 }
 
 const noStore: RequestHandler = (_req, res, next) => {
@@ -46,6 +51,7 @@ export function businessRoutes({
   bookings,
   payments,
   requireAuth,
+  requireAdminMfa = true,
 }: BusinessRoutesDeps): Router {
   const router = Router();
 
@@ -88,6 +94,14 @@ export function businessRoutes({
   tenant.use(async (req, res, next) => {
     const member = await businesses.findMember(idParam(req, 'businessId'), authOf(res).user.id);
     if (!member) throw new AppError(404, 'NOT_FOUND', 'No encontrado');
+    const auth = authOf(res);
+    if (requireAdminMfa && member.role === 'admin' && !auth.user.mfaEnabled && !auth.mfaExempt) {
+      throw new AppError(
+        403,
+        'MFA_REQUIRED',
+        'Para administrar un negocio tenés que activar el segundo factor en Mi cuenta',
+      );
+    }
     res.locals.member = member;
     next();
   });

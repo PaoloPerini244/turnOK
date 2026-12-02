@@ -32,6 +32,8 @@ const envSchema = z
     CRON_SECRET: secret,
     /** Lo comparte con la Pages Function de Cloudflare (D44); obligatorio en producción. */
     PROXY_SECRET: secret.optional(),
+    /** Cifra los secretos del segundo factor (TOTP) en la base; obligatoria en producción. */
+    MFA_KEY: secret.optional(),
     MAIL_PROVIDER: z.enum(['ethereal', 'gmail']).default('ethereal'),
     SMTP_USER: optional,
     SMTP_PASS: optional,
@@ -60,6 +62,9 @@ const envSchema = z
         path: ['MAIL_PROVIDER'],
         message: 'en producción tiene que ser gmail',
       });
+    }
+    if (env.NODE_ENV === 'production' && !env.MFA_KEY) {
+      ctx.addIssue({ code: 'custom', path: ['MFA_KEY'], message: 'es obligatoria' });
     }
     if (env.NODE_ENV === 'production' && !env.PROXY_SECRET) {
       ctx.addIssue({ code: 'custom', path: ['PROXY_SECRET'], message: 'es obligatoria' });

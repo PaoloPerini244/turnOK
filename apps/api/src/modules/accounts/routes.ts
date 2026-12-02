@@ -2,12 +2,17 @@ import {
   deleteMeInputSchema,
   forgotPasswordInputSchema,
   loginInputSchema,
+  loginMfaInputSchema,
+  mfaCodeInputSchema,
+  mfaDisableInputSchema,
+  mfaSetupInputSchema,
   registerInputSchema,
   resetPasswordInputSchema,
   updateMeInputSchema,
   verifyEmailInputSchema,
   type Me,
   type Membership,
+  type MfaStatus,
 } from '@turnok/shared';
 import {
   Router,
@@ -28,10 +33,17 @@ import {
   type RateLimitRule,
 } from '../../http/rate-limit.ts';
 import type { PrivacyService } from '../privacy/service.ts';
-import { SESSION_TTL_MS, type AccountsService, type Authenticated } from './service.ts';
+import {
+  SESSION_TTL_MS,
+  type AccountsService,
+  type Authenticated,
+  type OpenedSession,
+} from './service.ts';
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
+const DEVICE_COOKIE_TTL_MS = 365 * 24 * HOUR;
+const CHALLENGE_COOKIE_TTL_MS = 5 * MINUTE;
 
 /** Límites de 🔗 API › Límites de pedidos. */
 export const defaultAuthLimits = {
@@ -45,6 +57,8 @@ export const defaultAuthLimits = {
   registerPerIp: { limit: 5, windowMs: HOUR },
   linkPerIp: { limit: 10, windowMs: MINUTE },
   resendPerUser: { limit: 3, windowMs: HOUR },
+  // Activar, desactivar y regenerar códigos: contra probar códigos con una sesión robada.
+  mfaPerUser: { limit: 10, windowMs: HOUR },
 } satisfies Record<string, RateLimitRule>;
 export type AuthLimits = typeof defaultAuthLimits;
 
@@ -62,6 +76,14 @@ export const relaxedAuthLimits = Object.fromEntries(
  */
 export const sessionCookieName = (appUrl: string) =>
   new URL(appUrl).protocol === 'https:' ? '__Host-sid' : 'sid';
+
+/** Cookie que recuerda el dispositivo, para avisar de inicios de sesión desde uno nuevo. */
+const deviceCookieName = (appUrl: string) =>
+  new URL(appUrl).protocol === 'https:' ? '__Host-did' : 'did';
+
+/** Cookie del desafío entre la contraseña y el código del segundo factor. */
+const challengeCookieName = (appUrl: string) =>
+  new URL(appUrl).protocol === 'https:' ? '__Host-mfa' : 'mfa';
 
 export interface AccountRoutesDeps {
   accounts: AccountsService;
@@ -118,8 +140,31 @@ export function accountRoutes({
   const loginDelay = createFailureDelay(limits.loginDelay, limitStore);
   const cookieOptions = sessionCookieOptions(appUrl);
   const cookieName = sessionCookieName(appUrl);
-  const setSession = (res: Response, token: string) => res.cookie(cookieName, token, cookieOptions);
-  const meta = (req: Request) => ({ ip: req.ip, userAgent: req.get('user-agent') });
+  const deviceCookie = deviceCookieName(appUrl);
+  const challengeCookie = challengeCookieName(appUrl);
+  const clear = (res: Response, name: string) =>
+    res.clearCookie(name, { ...cookieOptions, maxAge: undefined });
+  const setSession = (res: Response, session: OpenedSession) => {
+    res.cookie(cookieName, session.token, cookieOptions);
+    res.cookie(deviceCookie, session.deviceToken, {
+      ...cookieOptions,
+      maxAge: DEVICE_COOKIE_TTL_MS,
+    });
+  };
+  const meta = (req: Request) => ({
+    ip: req.ip,
+    userAgent: req.get('user-agent'),
+    deviceToken: readCookie(req.headers.cookie, deviceCookie),
+  });
+  const mfaPerUser = rateLimit('mfaPerUser', limits.mfaPerUser, (_req, res) => authOf(res).user.id);
+  const meOf = async (user: Me['user']): Promise<Me> => ({
+    user,
+    businesses: await membershipsOf(user.id),
+  });
+  /** Administra algún negocio (y no es de la demo): el segundo factor es obligatorio. */
+  const mfaRequired = async (auth: Authenticated) =>
+    !auth.mfaExempt &&
+    (await membershipsOf(auth.user.id)).some((membership) => membership.role === 'ADMIN');
 
   // Nada de lo que tiene sesión se guarda en cachés.
   router.use(['/auth', '/me'], (_req, res, next) => {
@@ -144,10 +189,9 @@ export function accountRoutes({
     rateLimit('linkPerIp', limits.linkPerIp, byIp),
     async (req, res) => {
       const input = verifyEmailInputSchema.parse(req.body);
-      const { user, token } = await accounts.verifyEmail(input.token, meta(req));
-      setSession(res, token);
-      const body: Me = { user, businesses: await membershipsOf(user.id) };
-      res.json(body);
+      const session = await accounts.verifyEmail(input.token, meta(req));
+      setSession(res, session);
+      res.json(await meOf(session.user));
     },
   );
 
@@ -169,14 +213,52 @@ export function accountRoutes({
       const input = loginInputSchema.parse(req.body);
       const wait = await loginDelay.delayFor(input.email);
       if (wait > 0) await sleep(wait);
-      const { user, token } = await accounts.login(input, meta(req)).catch(async (err: unknown) => {
+      const result = await accounts.login(input, meta(req)).catch(async (err: unknown) => {
         if (err instanceof AppError && err.status === 401) await loginDelay.fail(input.email);
         throw err;
       });
       await loginDelay.reset(input.email);
-      setSession(res, token);
-      const body: Me = { user, businesses: await membershipsOf(user.id) };
-      res.json(body);
+      if (result.kind === 'mfa') {
+        res.cookie(challengeCookie, result.challenge, {
+          ...cookieOptions,
+          maxAge: CHALLENGE_COOKIE_TTL_MS,
+        });
+        res.json({ mfaRequired: true });
+        return;
+      }
+      setSession(res, result);
+      res.json(await meOf(result.user));
+    },
+  );
+
+  // Segundo paso: el desafío va en su cookie; la demora progresiva es por cuenta.
+  router.post(
+    '/auth/login/mfa',
+    rateLimit('loginPerIp', limits.loginPerIp, byIp),
+    async (req, res) => {
+      const { code } = loginMfaInputSchema.parse(req.body);
+      const challenge = readCookie(req.headers.cookie, challengeCookie);
+      const userId = challenge ? await accounts.challengeUser(challenge) : undefined;
+      if (!challenge || !userId) {
+        throw new AppError(
+          400,
+          'BAD_REQUEST',
+          'Pasó mucho tiempo o hubo muchos intentos. Volvé a entrar.',
+        );
+      }
+      const delayKey = `mfa|${userId}`;
+      const wait = await loginDelay.delayFor(delayKey);
+      if (wait > 0) await sleep(wait);
+      const session = await accounts
+        .loginMfa(challenge, code, meta(req))
+        .catch(async (err: unknown) => {
+          if (err instanceof AppError && err.status === 401) await loginDelay.fail(delayKey);
+          throw err;
+        });
+      await loginDelay.reset(delayKey);
+      clear(res, challengeCookie);
+      setSession(res, session);
+      res.json(await meOf(session.user));
     },
   );
 
@@ -220,6 +302,55 @@ export function accountRoutes({
     const user = await accounts.updateMe(authOf(res).user.id, changes);
     const body: Me = { user, businesses: await membershipsOf(user.id) };
     res.json(body);
+  });
+
+  router.get('/me/mfa', requireAuth, async (_req, res) => {
+    const auth = authOf(res);
+    const status = await accounts.mfaStatus(auth.user.id);
+    const body: MfaStatus = { ...status, required: await mfaRequired(auth) };
+    res.json(body);
+  });
+
+  router.post(
+    '/me/mfa/setup',
+    requireAuth,
+    rateLimit('loginPerIp', limits.loginPerIp, byIp),
+    mfaPerUser,
+    async (req, res) => {
+      const { password } = mfaSetupInputSchema.parse(req.body);
+      res.json(await accounts.setupMfa(authOf(res).user, password));
+    },
+  );
+
+  router.post('/me/mfa/enable', requireAuth, mfaPerUser, async (req, res) => {
+    const { code } = mfaCodeInputSchema.parse(req.body);
+    const { user, token } = authOf(res);
+    res.json({ recoveryCodes: await accounts.enableMfa(user, code, token) });
+  });
+
+  router.post(
+    '/me/mfa/disable',
+    requireAuth,
+    rateLimit('loginPerIp', limits.loginPerIp, byIp),
+    mfaPerUser,
+    async (req, res) => {
+      const input = mfaDisableInputSchema.parse(req.body);
+      const auth = authOf(res);
+      if (await mfaRequired(auth)) {
+        throw new AppError(
+          409,
+          'CONFLICT',
+          'Administrás un negocio: el segundo factor es obligatorio y no se puede desactivar.',
+        );
+      }
+      await accounts.disableMfa(auth.user, input);
+      res.sendStatus(204);
+    },
+  );
+
+  router.post('/me/mfa/recovery-codes', requireAuth, mfaPerUser, async (req, res) => {
+    const { code } = mfaCodeInputSchema.parse(req.body);
+    res.json({ recoveryCodes: await accounts.regenerateRecoveryCodes(authOf(res).user, code) });
   });
 
   router.get('/me/export', requireAuth, async (_req, res) => {
