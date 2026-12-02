@@ -1,0 +1,5 @@
+# Copiar a .dev.vars para `pnpm --filter @turnok/cron-worker dev`. Mismo valor que en ../../.env.
+CRON_SECRET=
+# Opcional: aviso tras 2 fallas seguidas (por ejemplo, https://ntfy.sh/<tema-privado>).
+ALERT_WEBHOOK_URL=
+ALERT_EMAIL=
