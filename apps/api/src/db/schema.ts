@@ -241,6 +241,31 @@ export interface BookingsTable {
   updated_at: DefaultTimestamp;
 }
 
+export type ReceiptStatus = 'pending_review' | 'approved' | 'rejected';
+
+export interface PaymentReceiptsTable {
+  id: Generated<string>;
+  business_id: string;
+  booking_id: string;
+  file_id: string;
+  status: Generated<ReceiptStatus>;
+  reviewed_by: string | null;
+  reviewed_at: Timestamp | null;
+  reject_reason: string | null;
+  created_at: DefaultTimestamp;
+}
+
+export interface AuditLogTable {
+  id: Generated<string>;
+  business_id: string;
+  actor_user_id: string | null;
+  action: string;
+  entity_type: string;
+  entity_id: string | null;
+  data: ColumnType<Record<string, unknown>, string | undefined, never>;
+  created_at: DefaultTimestamp;
+}
+
 export interface Database {
   users: UsersTable;
   sessions: SessionsTable;
@@ -259,4 +284,6 @@ export interface Database {
   custom_fields: CustomFieldsTable;
   business_customers: BusinessCustomersTable;
   bookings: BookingsTable;
+  payment_receipts: PaymentReceiptsTable;
+  audit_log: AuditLogTable;
 }

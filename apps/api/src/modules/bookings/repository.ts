@@ -190,6 +190,7 @@ export function bookingDetails(db: Db) {
       'b.internal_notes',
       'b.cancelled_by',
       'b.cancelled_late',
+      'b.cancel_reason',
       'b.version',
       'b.updated_at',
       'bz.name as business_name',
@@ -202,7 +203,19 @@ export function bookingDetails(db: Db) {
       'c.email as customer_email',
       'c.phone as customer_phone',
       'c.no_show_count as customer_no_show_count',
-    ]);
+    ])
+    .select((eb) => {
+      const lastReceipt = () =>
+        eb
+          .selectFrom('payment_receipts as pr')
+          .whereRef('pr.booking_id', '=', 'b.id')
+          .orderBy('pr.created_at', 'desc')
+          .limit(1);
+      return [
+        lastReceipt().select('pr.status').as('receipt_status'),
+        lastReceipt().select('pr.reject_reason').as('receipt_reject_reason'),
+      ];
+    });
 }
 export type BookingRow = NonNullable<
   Awaited<ReturnType<ReturnType<typeof bookingDetails>['executeTakeFirst']>>

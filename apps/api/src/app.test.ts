@@ -7,6 +7,7 @@ import type { AvailabilityService } from './modules/availability/service.ts';
 import type { BookingsService } from './modules/bookings/service.ts';
 import type { BusinessesService } from './modules/businesses/service.ts';
 import type { CatalogService } from './modules/catalog/service.ts';
+import type { PaymentsService } from './modules/payments/service.ts';
 
 // Estos tests no tocan las cuentas ni los negocios.
 const noAccounts = {
@@ -15,6 +16,9 @@ const noAccounts = {
   catalog: {} as CatalogService,
   availability: {} as AvailabilityService,
   bookings: {} as BookingsService,
+  payments: { expireOverdue: () => Promise.resolve(2) } as unknown as PaymentsService,
+  cronSecret: 's'.repeat(32),
+  drainQueue: () => Promise.resolve(),
   appUrl: 'http://localhost:5180',
 };
 
@@ -90,5 +94,20 @@ describe('API base', () => {
     expect(ok.headers['x-request-id']).toBe(id);
     const bad = await request(app).get('/api/v1/health/live').set('X-Request-Id', '<script>');
     expect(bad.headers['x-request-id']).not.toBe('<script>');
+  });
+
+  it('POST /api/v1/internal/cron sin el secreto responde 401', async () => {
+    const app = createApp({ logger, checkDatabase: up, ...noAccounts });
+    const res = await request(app).post('/api/v1/internal/cron').set('X-Cron-Secret', 'otro');
+    expect(res.status).toBe(401);
+  });
+
+  it('POST /api/v1/internal/cron con el secreto corre las tareas', async () => {
+    const app = createApp({ logger, checkDatabase: up, ...noAccounts });
+    const res = await request(app)
+      .post('/api/v1/internal/cron')
+      .set('X-Cron-Secret', 's'.repeat(32));
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ expiredBookings: 2 });
   });
 });

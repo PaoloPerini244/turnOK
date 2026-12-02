@@ -56,7 +56,14 @@ const DAY = 24 * HOUR;
 export const jobs = { notify: 'bookings.notify' } as const;
 const notifyJobSchema = z.object({
   bookingId: z.uuid(),
-  kind: z.enum(['confirmed', 'pending_payment', 'cancelled', 'rescheduled']),
+  kind: z.enum([
+    'confirmed',
+    'pending_payment',
+    'cancelled',
+    'rescheduled',
+    'payment_rejected',
+    'expired',
+  ]),
 });
 
 export interface BookingsDeps {
@@ -110,6 +117,12 @@ function toBooking(row: BookingRow): Booking {
     priceCents: Number(row.price_cents),
     amountDueCents: Number(row.amount_due_cents),
     paymentDueAt: row.payment_due_at ? formatInZone(row.payment_due_at.getTime(), tz) : null,
+    receipt: row.receipt_status
+      ? {
+          status: row.receipt_status.toUpperCase() as 'PENDING_REVIEW',
+          rejectReason: row.receipt_reject_reason,
+        }
+      : null,
     resourceId: row.resource_id,
     resourceName: row.resource_name,
     customAnswers: row.custom_answers,
@@ -1084,6 +1097,7 @@ export function createBookingsService({
                 ? money.format(Number(row.amount_due_cents) / 100)
                 : null,
             paymentDue: row.payment_due_at ? when.format(row.payment_due_at) : null,
+            reason: kind === 'payment_rejected' ? row.cancel_reason : null,
             link: `${appUrl}/turnos/ver?token=${token}`,
           }),
         );

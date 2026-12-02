@@ -11,6 +11,7 @@ import { createCatalogService } from './modules/catalog/service.ts';
 import { createR2Storage } from './modules/files/storage.ts';
 import { createMailSender } from './modules/notifications/mail.ts';
 import { createJobQueue } from './modules/notifications/queue.ts';
+import { createPaymentsService } from './modules/payments/service.ts';
 
 const config = loadConfig();
 const logger = createLogger(config);
@@ -62,6 +63,7 @@ const businesses = createBusinessesService({
   tokenSecret: config.SESSION_SECRET,
   storage,
 });
+const payments = createPaymentsService({ db, queue, logger, storage });
 const catalog = createCatalogService({ db });
 const availability = createAvailabilityService({ db });
 const bookings = createBookingsService({
@@ -90,6 +92,9 @@ const app = createApp({
   catalog,
   availability,
   bookings,
+  payments,
+  cronSecret: config.CRON_SECRET,
+  drainQueue: () => queue.drain(),
   appUrl: config.APP_URL,
   checkDatabase: () => checkDatabase(db),
   publicFilesUrl: config.R2_PUBLIC_BASE_URL,

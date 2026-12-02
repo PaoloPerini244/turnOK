@@ -31,3 +31,20 @@ export function normalizePhoto(bytes: Buffer): Promise<Buffer> {
     .webp({ quality: 82 })
     .toBuffer();
 }
+
+/** ¿Es un PDF? Por la firma `%PDF-` al principio. */
+export function isPdf(bytes: Buffer): boolean {
+  return bytes.length >= 5 && bytes.toString('ascii', 0, 5) === '%PDF-';
+}
+
+/**
+ * Comprobante en imagen: se re-codifica a WEBP (sin EXIF ni GPS) con 2000 px de lado
+ * como máximo, sin agrandarla, para que se siga leyendo el texto.
+ */
+export function normalizeReceiptImage(bytes: Buffer): Promise<Buffer> {
+  return sharp(bytes, { limitInputPixels: 40_000_000 })
+    .rotate()
+    .resize(2000, 2000, { fit: 'inside', withoutEnlargement: true })
+    .webp({ quality: 85 })
+    .toBuffer();
+}

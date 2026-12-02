@@ -21,6 +21,8 @@ export const errorCodes = [
   'STALE_VERSION',
   'CANCEL_TOO_LATE',
   'IDEMPOTENCY_MISMATCH',
+  'PAYMENT_EXPIRED',
+  'RECEIPT_ALREADY_SENT',
   'INTERNAL_ERROR',
 ] as const;
 

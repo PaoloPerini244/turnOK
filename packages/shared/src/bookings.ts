@@ -115,6 +115,13 @@ export const bookingSchema = z.object({
   priceCents: z.number(),
   amountDueCents: z.number(),
   paymentDueAt: dateTime.nullable(),
+  /** El último comprobante subido, si hay. */
+  receipt: z
+    .object({
+      status: z.enum(['PENDING_REVIEW', 'APPROVED', 'REJECTED']),
+      rejectReason: z.string().nullable(),
+    })
+    .nullable(),
   resourceId: z.uuid(),
   resourceName: z.string(),
   customAnswers: z.record(z.string(), z.union([z.string(), z.number()])),
