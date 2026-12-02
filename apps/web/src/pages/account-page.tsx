@@ -79,11 +79,10 @@ function Account({ user, businesses }: { user: User; businesses: Membership[] })
             <Button
               loading={logout.isPending}
               onClick={async () => {
-                // Primero se sale de /cuenta: si la sesión se vacía antes, esta pantalla manda a
-                // «Entrar» y el navigate de después ya no corre.
-                await navigate('/');
                 await logout.mutateAsync();
-                logout.forget();
+                // Recarga completa: no queda nada de la sesión en memoria ni en la caché. Con
+                // navigate + vaciar la caché, esta pantalla mandaba a «Entrar» antes de salir.
+                window.location.assign('/');
               }}
             >
               Salir

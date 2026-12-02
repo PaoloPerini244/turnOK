@@ -54,26 +54,11 @@ export const useLogin = () =>
     apiRequest('/auth/login', { method: 'POST', body: input, schema: meSchema }),
   );
 
-/**
- * Deja la app sin sesión. Se llama después de navegar fuera de la pantalla protegida: si no, esa
- * pantalla ve la sesión vacía y manda a «Entrar» antes.
- */
-function useForgetSession() {
-  const queryClient = useQueryClient();
-  return () => {
-    queryClient.setQueryData(meKey, null);
-    queryClient.removeQueries({ predicate: (query) => query.queryKey[0] !== meKey[0] });
-  };
-}
-
-/** Cierra la sesión; quien la usa navega y después llama a `forget`. */
-export function useLogout() {
-  const forget = useForgetSession();
-  const mutation = useMutation({
+/** Cierra la sesión; después la pantalla recarga la app en el inicio. */
+export const useLogout = () =>
+  useMutation({
     mutationFn: () => apiRequest('/auth/logout', { method: 'POST' }),
   });
-  return { ...mutation, forget };
-}
 
 /** Borra la cuenta (pide la contraseña); después la pantalla recarga la app en el inicio. */
 export const useDeleteAccount = () =>

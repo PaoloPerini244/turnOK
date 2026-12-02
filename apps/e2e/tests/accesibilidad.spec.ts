@@ -24,7 +24,8 @@ test('pantallas públicas', async ({ page, request }) => {
   const business = await bookableBusiness(request);
   for (const path of ['/', '/entrar', '/registro', '/recuperar-clave', `/${business.slug}`]) {
     await page.goto(path);
-    await page.waitForLoadState('networkidle');
+    await expect(page.locator('#root')).not.toBeEmpty();
+    await expect(page.locator('.ant-spin-spinning')).toHaveCount(0);
     await expectAccessible(page);
   }
 });
@@ -37,7 +38,8 @@ test('pantallas con sesión', async ({ page, request }) => {
   await expectAccessible(page);
   for (const section of ['agenda', 'clientes', 'servicios', 'reglas', 'equipo', 'auditoria']) {
     await page.goto(`/panel/${business.businessId}/${section}`);
-    await page.waitForLoadState('networkidle');
+    await expect(page.locator('#root')).not.toBeEmpty();
+    await expect(page.locator('.ant-spin-spinning')).toHaveCount(0);
     await expectAccessible(page);
   }
   const client = await account(request);
