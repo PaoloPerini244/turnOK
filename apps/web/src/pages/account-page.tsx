@@ -78,7 +78,14 @@ function Account({ user, businesses }: { user: User; businesses: Membership[] })
             <Button onClick={() => void navigate('/mis-turnos')}>Mis turnos</Button>
             <Button
               loading={logout.isPending}
-              onClick={() => logout.mutate(undefined, { onSuccess: () => void navigate('/') })}
+              onClick={() =>
+                logout.mutate(undefined, {
+                  onSuccess: () => {
+                    void navigate('/');
+                    logout.forget();
+                  },
+                })
+              }
             >
               Salir
             </Button>

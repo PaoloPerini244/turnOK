@@ -9,7 +9,12 @@ export const theme: ThemeConfig = {
     colorTextTertiary: 'rgba(0, 0, 0, 0.62)',
     colorTextDescription: 'rgba(0, 0, 0, 0.62)',
     colorError: '#cf1322',
+    // Los enlaces dentro de un texto se distinguen sin depender del color.
+    linkDecoration: 'underline',
     borderRadius: 8,
     fontFamily: "system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif",
+  },
+  components: {
+    Menu: { itemSelectedColor: '#0a4f4a' },
   },
 };
