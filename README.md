@@ -37,6 +37,8 @@ En <https://turnok.pages.dev> (la API duerme cuando no se usa: el primer pedido 
 
 Los datos de la demo se reinician cada noche y los mails a `@demo.turnok` no se mandan. Si te registrás con tu mail, los mails llegan de verdad.
 
+**Backups en pausa.** Mientras turnOK sea una demo, el backup nocturno (cifrado con age en Neon Object Storage, 15 días) y el ensayo de restauración mensual están apagados: los datos se recrean con el seed. Ante un deploy que salga mal quedan la branch de Neon que se crea antes de cada migración y el historial de Neon. Para encenderlos: `scripts/setup-backups.sh`.
+
 ## Stack
 
 | Capa          | Tecnología                                                                |

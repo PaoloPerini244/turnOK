@@ -1,8 +1,9 @@
 name: Ensayo de restauración
 
-# Una vez por mes: baja el último backup de R2, lo descifra, lo restaura en una base vacía de una
+# Una vez por mes: baja el último backup de Neon Object Storage (proyecto turnok-backups), lo descifra, lo restaura en una base vacía de una
 # branch nueva de Neon, reaplica los permisos de turnok_api, comprueba los datos y borra la branch.
-# Si falla, abre un issue (🚀 Deploy › Backups).
+# Si falla, abre un issue (🚀 Deploy › Backups). En pausa con los backups (D54): corre solo con
+# la variable del repo BACKUPS_ENABLED=true.
 on:
   schedule:
     - cron: '0 9 1 * *'
@@ -18,6 +19,7 @@ defaults:
 jobs:
   restore:
     name: Restaurar el último backup en una branch
+    if: vars.BACKUPS_ENABLED == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     # Environment propio: la clave privada de age no está al alcance del deploy.
@@ -38,14 +40,17 @@ jobs:
       - run: pnpm install --frozen-lockfile --filter @turnok/api...
       - name: Bajar y descifrar el último backup
         env:
-          # Token de R2 de solo lectura, limitado al bucket.
-          AWS_ACCESS_KEY_ID: ${{ secrets.BACKUP_R2_READ_ACCESS_KEY_ID }}
-          AWS_SECRET_ACCESS_KEY: ${{ secrets.BACKUP_R2_READ_SECRET_ACCESS_KEY }}
-          AWS_DEFAULT_REGION: auto
-          S3_ENDPOINT: ${{ vars.BACKUP_R2_ENDPOINT }}
-          BUCKET: ${{ vars.BACKUP_R2_BUCKET }}
+          # Credencial de solo lectura (storage:read) del proyecto turnok-backups.
+          AWS_ACCESS_KEY_ID: ${{ secrets.BACKUP_S3_READ_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.BACKUP_S3_READ_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: us-east-1
+          AWS_REQUEST_CHECKSUM_CALCULATION: when_required
+          AWS_RESPONSE_CHECKSUM_VALIDATION: when_required
+          S3_ENDPOINT: ${{ vars.BACKUP_S3_ENDPOINT }}
+          BUCKET: ${{ vars.BACKUP_S3_BUCKET }}
           BACKUP_AGE_KEY: ${{ secrets.BACKUP_AGE_KEY }}
         run: |
+          aws configure set default.s3.addressing_style path
           read -r key modified < <(aws s3api list-objects-v2 --bucket "$BUCKET" --prefix backups/ \
             --endpoint-url "$S3_ENDPOINT" --output text \
             --query 'sort_by(Contents, &LastModified)[-1].[Key, LastModified]')
