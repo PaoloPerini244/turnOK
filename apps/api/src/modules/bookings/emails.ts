@@ -1,7 +1,8 @@
 import { escapeHtml } from '../businesses/emails.ts';
 import type { Mail } from '../notifications/mail.ts';
 
-export type BookingMailKind = 'confirmed' | 'pending_payment' | 'cancelled' | 'rescheduled';
+export type BookingMailKind =
+  'confirmed' | 'pending_payment' | 'cancelled' | 'rescheduled' | 'payment_rejected' | 'expired';
 
 export interface BookingMailData {
   to: string;
@@ -14,6 +15,8 @@ export interface BookingMailData {
   address: string | null;
   amountDue: string | null;
   paymentDue: string | null;
+  /** Motivo del rechazo del comprobante. */
+  reason?: string | null;
   link: string;
 }
 
@@ -22,6 +25,8 @@ const subjects: Record<BookingMailKind, (d: BookingMailData) => string> = {
   pending_payment: (d) => `Reservaste un turno en ${d.businessName}: falta la seña`,
   cancelled: (d) => `Turno cancelado en ${d.businessName}`,
   rescheduled: (d) => `Cambió tu turno en ${d.businessName}`,
+  payment_rejected: (d) => `${d.businessName} rechazó tu comprobante`,
+  expired: (d) => `Se venció tu reserva en ${d.businessName}`,
 };
 
 const intros: Record<BookingMailKind, (d: BookingMailData) => string> = {
@@ -30,6 +35,10 @@ const intros: Record<BookingMailKind, (d: BookingMailData) => string> = {
     `${d.customerName}, reservaste un turno en ${d.businessName}. Para confirmarlo, transferí ${d.amountDue ?? 'la seña'} y subí el comprobante antes de ${d.paymentDue ?? 'que venza'}.`,
   cancelled: (d) => `${d.customerName}, tu turno en ${d.businessName} se canceló.`,
   rescheduled: (d) => `${d.customerName}, tu turno en ${d.businessName} cambió de fecha u horario.`,
+  payment_rejected: (d) =>
+    `${d.customerName}, ${d.businessName} rechazó el comprobante y el turno se canceló.${d.reason ? ` Motivo: ${d.reason}` : ''}`,
+  expired: (d) =>
+    `${d.customerName}, no llegó el comprobante a tiempo y el horario se liberó. Si todavía lo querés, reservá de nuevo.`,
 };
 
 /** Mails de confirmación, cancelación y reprogramación (D7: avisos solo por mail). */
@@ -40,7 +49,8 @@ export function bookingMail(kind: BookingMailKind, d: BookingMailData): Mail {
     `Cuándo: ${d.when}`,
     ...(d.address ? [`Dónde: ${d.address}`] : []),
   ];
-  const action = kind === 'cancelled' ? 'Ver el turno' : 'Ver, cancelar o agregar al calendario';
+  const closed = kind === 'cancelled' || kind === 'payment_rejected' || kind === 'expired';
+  const action = closed ? 'Ver el turno' : 'Ver, cancelar o agregar al calendario';
   return {
     to: d.to,
     subject: subjects[kind](d),

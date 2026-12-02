@@ -14,7 +14,10 @@ import type { BookingsService } from './modules/bookings/service.ts';
 import { businessRoutes } from './modules/businesses/routes.ts';
 import type { BusinessesService } from './modules/businesses/service.ts';
 import type { CatalogService } from './modules/catalog/service.ts';
+import { cronRoutes } from './modules/cron/routes.ts';
 import { healthRoutes, type HealthDeps } from './modules/health/routes.ts';
+import { receiptRoutes } from './modules/payments/routes.ts';
+import type { PaymentsService } from './modules/payments/service.ts';
 
 export interface AppDeps extends HealthDeps {
   logger: Logger;
@@ -23,6 +26,11 @@ export interface AppDeps extends HealthDeps {
   catalog: CatalogService;
   availability: AvailabilityService;
   bookings: BookingsService;
+  payments: PaymentsService;
+  /** Secreto de `POST /internal/cron` (lo manda el Cloudflare Worker). */
+  cronSecret: string;
+  /** Procesa la cola de trabajos al final de las tareas programadas. */
+  drainQueue: () => Promise<void>;
   /** URL pública del front: origen permitido y base de los enlaces de los mails. */
   appUrl: string;
   /** Solo para los tests: límites de intentos distintos de los de 🔗 API. */
@@ -41,6 +49,9 @@ export function createApp({
   catalog,
   availability,
   bookings,
+  payments,
+  cronSecret,
+  drainQueue,
   appUrl,
   authLimits,
   ...deps
@@ -80,6 +91,15 @@ export function createApp({
 
   const api = express.Router();
   api.use('/health', healthRoutes(deps));
+  api.use(
+    '/internal',
+    rateLimit({ limit: 30, windowMs: 60_000 }, byIp),
+    cronRoutes({
+      cronSecret,
+      tasks: { expiredBookings: () => payments.expireOverdue() },
+      drain: drainQueue,
+    }),
+  );
   api.use(originCheck(appUrl));
   api.use(rateLimit({ limit: 300, windowMs: 60_000 }, byIp));
   const requireAuth = createRequireAuth(accounts, appUrl);
@@ -92,8 +112,9 @@ export function createApp({
       membershipsOf: (userId) => businesses.membershipsOf(userId),
     }),
   );
+  api.use(receiptRoutes({ payments, requireAuth }));
   api.use(bookingRoutes({ bookings, requireAuth }));
-  api.use(businessRoutes({ businesses, catalog, availability, bookings, requireAuth }));
+  api.use(businessRoutes({ businesses, catalog, availability, bookings, payments, requireAuth }));
   app.use('/api/v1', api);
 
   app.use(notFoundHandler);

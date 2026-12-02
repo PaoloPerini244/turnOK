@@ -20,7 +20,7 @@ import { useState } from 'react';
 import { useAgenda, useAgendaActions } from '../../api/bookings.ts';
 import { useBusiness, useResources, useServices } from '../../api/businesses.ts';
 import { showFieldErrors } from '../../api/client.ts';
-import { statusLabels, timeOf, todayIn } from '../booking/format.ts';
+import { statusOf, timeOf, todayIn } from '../booking/format.ts';
 import { SlotPicker } from '../booking/slot-picker.tsx';
 import { usePanel } from './panel-context.ts';
 
@@ -101,7 +101,7 @@ export function AgendaSection() {
 function AgendaCard({ businessId, booking }: { businessId: string; booking: AgendaBooking }) {
   const { message } = App.useApp();
   const actions = useAgendaActions(businessId);
-  const status = statusLabels[booking.status];
+  const status = statusOf(booking);
   const started = new Date(booking.startsAt) <= new Date();
   const ended = new Date(booking.endsAt) <= new Date();
   const run = (mutation: { mutate: (id: string, o: object) => void }, text: string) =>

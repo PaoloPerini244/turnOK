@@ -25,7 +25,9 @@ export type Action =
   | 'bookings:reassign'
   | 'customers:read'
   | 'customers:write'
-  | 'customers:block';
+  | 'customers:block'
+  | 'receipts:review'
+  | 'audit:read';
 
 /** Qué roles pueden cada acción (ver 🔗 API › Negocio: A = admin, E = admin o empleado). */
 const allowed: Record<Action, readonly MemberRole[]> = {
@@ -44,6 +46,8 @@ const allowed: Record<Action, readonly MemberRole[]> = {
   'customers:read': ['admin', 'staff'],
   'customers:write': ['admin', 'staff'],
   'customers:block': ['admin'],
+  'receipts:review': ['admin', 'staff'],
+  'audit:read': ['admin'],
 };
 
 /** Denegar por defecto: el único lugar donde se decide qué puede hacer cada rol. */

@@ -1,3 +1,4 @@
+import { ReceiptUpload } from './receipt-upload.tsx';
 import type { CreatedBooking, CustomField, PublicBusiness, Slot } from '@turnok/shared';
 import {
   Alert,
@@ -361,6 +362,7 @@ function Confirmation({ created }: { created: CreatedBooking }) {
   const { booking, payment } = created;
   const pending = booking.status === 'PENDING_PAYMENT';
   const navigate = useNavigate();
+  const [sent, setSent] = useState(false);
   return (
     <Result
       status={pending ? 'warning' : 'success'}
@@ -394,6 +396,18 @@ function Confirmation({ created }: { created: CreatedBooking }) {
               : []),
           ]}
         />
+      )}
+      {pending && (
+        <div style={{ marginTop: 16 }}>
+          <ReceiptUpload
+            booking={
+              sent
+                ? { ...booking, receipt: { status: 'PENDING_REVIEW', rejectReason: null } }
+                : booking
+            }
+            onSent={() => setSent(true)}
+          />
+        </div>
       )}
     </Result>
   );

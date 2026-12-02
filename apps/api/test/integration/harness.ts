@@ -7,6 +7,7 @@ import { defaultAuthLimits, type AuthLimits } from '../../src/modules/accounts/r
 import { createAccountsService } from '../../src/modules/accounts/service.ts';
 import { createAvailabilityService } from '../../src/modules/availability/service.ts';
 import { createBookingsService } from '../../src/modules/bookings/service.ts';
+import { createPaymentsService } from '../../src/modules/payments/service.ts';
 import { createBusinessesService } from '../../src/modules/businesses/service.ts';
 import { createCatalogService } from '../../src/modules/catalog/service.ts';
 import type { FileStorage } from '../../src/modules/files/storage.ts';
@@ -17,6 +18,8 @@ export const appUrl = 'http://localhost:5180';
 export const logger = pino({ level: 'silent' });
 
 /** Límites de intentos que no molestan a los tests (los reales se prueban en accounts.test). */
+export const cronSecret = 'c'.repeat(32);
+
 export const relaxedLimits = Object.fromEntries(
   Object.keys(defaultAuthLimits).map((key) => [key, { limit: 1000, windowMs: 60_000 }]),
 ) as AuthLimits;
@@ -39,6 +42,13 @@ export function buildTestApp(deps: {
   });
   const businesses = createBusinessesService({ ...common, storage: deps.storage });
   const bookings = createBookingsService({ ...common, ...(deps.now && { now: deps.now }) });
+  const payments = createPaymentsService({
+    db,
+    queue,
+    logger,
+    storage: deps.storage,
+    ...(deps.now && { now: deps.now }),
+  });
   const app = createApp({
     logger,
     accounts,
@@ -46,6 +56,9 @@ export function buildTestApp(deps: {
     catalog: createCatalogService({ db }),
     availability: createAvailabilityService({ db }),
     bookings,
+    payments,
+    cronSecret,
+    drainQueue: () => queue.drain(),
     appUrl,
     authLimits: deps.authLimits ?? relaxedLimits,
     checkDatabase: () => checkDatabase(db),
@@ -55,6 +68,7 @@ export function buildTestApp(deps: {
     accounts,
     businesses,
     bookings,
+    payments,
     jobHandlers: {
       ...accounts.jobHandlers,
       ...businesses.jobHandlers,

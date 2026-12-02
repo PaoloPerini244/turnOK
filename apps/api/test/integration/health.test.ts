@@ -10,6 +10,7 @@ import type { AvailabilityService } from '../../src/modules/availability/service
 import type { BookingsService } from '../../src/modules/bookings/service.ts';
 import type { BusinessesService } from '../../src/modules/businesses/service.ts';
 import type { CatalogService } from '../../src/modules/catalog/service.ts';
+import type { PaymentsService } from '../../src/modules/payments/service.ts';
 
 // Corre en GitHub Actions contra el Postgres temporal del job (nunca contra Neon).
 const url = process.env.DATABASE_URL_DIRECT ?? process.env.DATABASE_URL;
@@ -43,6 +44,9 @@ describe('base de datos', () => {
       accounts: {} as AccountsService,
       businesses: {} as BusinessesService,
       catalog: {} as CatalogService,
+      payments: {} as PaymentsService,
+      cronSecret: 's'.repeat(32),
+      drainQueue: () => Promise.resolve(),
       availability: {} as AvailabilityService,
       bookings: {} as BookingsService,
       appUrl: 'http://localhost:5180',

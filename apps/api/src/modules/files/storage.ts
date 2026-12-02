@@ -17,6 +17,11 @@ export interface FileStorage {
     contentType: string,
     sizeBytes: number,
   ): Promise<{ url: string; headers: Record<string, string> }>;
+  /** URL firmada de 5 minutos para ver un archivo del bucket privado. */
+  presignGet(
+    key: string,
+    options: { contentType: string; disposition: 'inline' | 'attachment' },
+  ): Promise<string>;
   get(bucket: Bucket, key: string): Promise<Buffer | null>;
   put(bucket: Bucket, key: string, body: Buffer, contentType: string): Promise<void>;
   delete(bucket: Bucket, key: string): Promise<void>;
@@ -25,6 +30,7 @@ export interface FileStorage {
 }
 
 const UPLOAD_URL_TTL_S = 10 * 60;
+const VIEW_URL_TTL_S = 5 * 60;
 
 export interface R2Config {
   R2_ACCOUNT_ID: string;
@@ -61,6 +67,19 @@ export function createR2Storage(config: R2Config): FileStorage {
         signableHeaders: new Set(['content-type', 'content-length']),
       });
       return { url, headers: { 'Content-Type': contentType } };
+    },
+    presignGet(key, { contentType, disposition }) {
+      return getSignedUrl(
+        client,
+        new GetObjectCommand({
+          Bucket: config.R2_BUCKET_PRIVATE,
+          Key: key,
+          ResponseContentType: contentType,
+          ResponseContentDisposition: disposition,
+          ResponseCacheControl: 'private, no-store',
+        }),
+        { expiresIn: VIEW_URL_TTL_S },
+      );
     },
     async get(bucket, key) {
       try {
@@ -103,6 +122,8 @@ export function createMemoryStorage(baseUrl = 'https://files.test'): FileStorage
         url: `${baseUrl}/upload/${id(bucket, key)}`,
         headers: { 'Content-Type': contentType },
       }),
+    presignGet: (key, { disposition }) =>
+      Promise.resolve(`${baseUrl}/view/${id('private', key)}?disposition=${disposition}`),
     get: (bucket, key) => Promise.resolve(objects.get(id(bucket, key)) ?? null),
     put: (bucket, key, body) => {
       objects.set(id(bucket, key), body);

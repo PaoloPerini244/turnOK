@@ -17,7 +17,8 @@ import { useState } from 'react';
 import { Navigate, useNavigate } from 'react-router';
 import { useMe } from '../../api/accounts.ts';
 import { useMyBookingActions, useMyBookings } from '../../api/bookings.ts';
-import { dateOf, statusLabels, todayIn, whenLabel } from './format.ts';
+import { dateOf, statusOf, todayIn, whenLabel } from './format.ts';
+import { ReceiptUpload } from './receipt-upload.tsx';
 import { SlotPicker } from './slot-picker.tsx';
 
 /** Mis turnos en todos los negocios: próximos y pasados, cancelar y reprogramar. */
@@ -89,7 +90,7 @@ function BookingCard({
 }) {
   const { message } = App.useApp();
   const { cancel } = useMyBookingActions();
-  const status = statusLabels[booking.status];
+  const status = statusOf(booking);
   const late = new Date() > new Date(booking.cancelDeadline);
 
   return (
@@ -105,6 +106,13 @@ function BookingCard({
         <Typography.Text>{whenLabel(booking.startsAt)}</Typography.Text>
         {booking.business.address && (
           <Typography.Text type="secondary">{booking.business.address}</Typography.Text>
+        )}
+        {booking.status === 'PENDING_PAYMENT' && <ReceiptUpload booking={booking} />}
+        {booking.receipt?.status === 'REJECTED' && (
+          <Typography.Text type="danger">
+            El negocio rechazó el comprobante
+            {booking.receipt.rejectReason ? `: ${booking.receipt.rejectReason}` : ''}.
+          </Typography.Text>
         )}
         {upcoming && (
           <Flex gap="small" wrap>

@@ -10,10 +10,12 @@ import { LoginPage } from './pages/login-page.tsx';
 import { NewBusinessPage } from './pages/new-business-page.tsx';
 import { NotFoundPage } from './pages/not-found-page.tsx';
 import { AgendaSection } from './pages/panel/agenda-section.tsx';
+import { AuditSection } from './pages/panel/audit-section.tsx';
 import { BusinessSection } from './pages/panel/business-section.tsx';
 import { CustomersSection } from './pages/panel/customers-section.tsx';
 import { CustomFieldsSection } from './pages/panel/custom-fields-section.tsx';
 import { PanelPage } from './pages/panel/panel-page.tsx';
+import { ReceiptsSection } from './pages/panel/receipts-section.tsx';
 import { ResourcesSection } from './pages/panel/resources-section.tsx';
 import { ServicesSection } from './pages/panel/services-section.tsx';
 import { SettingsSection } from './pages/panel/settings-section.tsx';
@@ -43,6 +45,8 @@ export const router = createBrowserRouter([
       { index: true, element: <BusinessSection /> },
       { path: 'agenda', element: <AgendaSection /> },
       { path: 'clientes', element: <CustomersSection /> },
+      { path: 'comprobantes', element: <ReceiptsSection /> },
+      { path: 'auditoria', element: <AuditSection /> },
       { path: 'reglas', element: <SettingsSection /> },
       { path: 'servicios', element: <ServicesSection /> },
       { path: 'recursos', element: <ResourcesSection /> },
