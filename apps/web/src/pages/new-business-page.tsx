@@ -5,6 +5,7 @@ import { useMe } from '../api/accounts.ts';
 import { useCreateBusiness } from '../api/businesses.ts';
 import { showFieldErrors } from '../api/client.ts';
 import { AuthCard } from '../components/auth-card.tsx';
+import { SlugField } from '../components/slug-field.tsx';
 import { zodRule } from '../forms.ts';
 import { timezoneOptions } from './panel/timezones.ts';
 
@@ -46,14 +47,10 @@ export function NewBusinessPage() {
         >
           <Input autoFocus maxLength={80} />
         </Form.Item>
-        <Form.Item
-          name="slug"
-          label="Enlace"
+        <SlugField
+          rule={zodRule(slugSchema)}
           extra="Tus clientes reservan en turnok.com.ar/<enlace>. Se puede cambiar después."
-          rules={[zodRule(slugSchema)]}
-        >
-          <Input addonBefore="turnok/" maxLength={40} />
-        </Form.Item>
+        />
         <Form.Item name="timezone" label="Zona horaria">
           <Select showSearch options={timezoneOptions} />
         </Form.Item>

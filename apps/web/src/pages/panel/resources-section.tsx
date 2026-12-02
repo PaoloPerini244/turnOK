@@ -231,7 +231,7 @@ function ScheduleDrawer({
                 <Typography.Text strong style={{ width: 90 }}>
                   {weekdays[weekday]}
                 </Typography.Text>
-                <Space direction="vertical">
+                <Space vertical>
                   {list.length === 0 && <Typography.Text type="secondary">Cerrado</Typography.Text>}
                   {list.map((range, i) => (
                     <Space key={i}>

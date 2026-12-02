@@ -5,7 +5,7 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { RouterProvider } from 'react-router/dom';
 import { router } from './router.tsx';
-import { theme } from './theme.ts';
+import { buildTheme } from './theme.ts';
 
 const queryClient = new QueryClient();
 
@@ -14,7 +14,7 @@ if (!root) throw new Error('Falta el elemento #root');
 
 createRoot(root).render(
   <StrictMode>
-    <ConfigProvider locale={esES} theme={theme}>
+    <ConfigProvider locale={esES} theme={buildTheme('light')}>
       <AntApp>
         <QueryClientProvider client={queryClient}>
           <RouterProvider router={router} />

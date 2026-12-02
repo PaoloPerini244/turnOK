@@ -3,20 +3,22 @@ import {
   App,
   Button,
   Card,
+  Col,
   Empty,
   Flex,
-  Layout,
   Modal,
   Popconfirm,
+  Row,
   Segmented,
   Spin,
   Tag,
   Typography,
 } from 'antd';
 import { useState } from 'react';
-import { Navigate, useNavigate } from 'react-router';
+import { Navigate } from 'react-router';
 import { useMe } from '../../api/accounts.ts';
 import { useMyBookingActions, useMyBookings } from '../../api/bookings.ts';
+import { PersonShell } from '../../components/app-shell.tsx';
 import { dateOf, statusOf, todayIn, whenLabel } from './format.ts';
 import { ReceiptUpload } from './receipt-upload.tsx';
 import { SlotPicker } from './slot-picker.tsx';
@@ -24,7 +26,6 @@ import { SlotPicker } from './slot-picker.tsx';
 /** Mis turnos en todos los negocios: próximos y pasados, cancelar y reprogramar. */
 export function MyBookingsPage() {
   const me = useMe();
-  const navigate = useNavigate();
   const [scope, setScope] = useState<'UPCOMING' | 'PAST'>('UPCOMING');
   const bookings = useMyBookings(scope);
   const [rescheduling, setRescheduling] = useState<Booking | null>(null);
@@ -33,49 +34,47 @@ export function MyBookingsPage() {
   if (!me.data) return <Navigate to="/entrar?next=/mis-turnos" replace />;
 
   return (
-    <Layout style={{ minHeight: '100vh' }}>
-      <Layout.Content style={{ padding: 16 }}>
-        <Flex vertical gap="middle" style={{ maxWidth: 720, margin: '0 auto' }}>
-          <Flex justify="space-between" align="center" wrap gap="small">
-            <Typography.Title level={2} style={{ margin: 0 }}>
-              Mis turnos
-            </Typography.Title>
-            <Button onClick={() => void navigate('/cuenta')}>Mi cuenta</Button>
-          </Flex>
-          <Segmented
-            value={scope}
-            onChange={setScope}
-            options={[
-              { value: 'UPCOMING', label: 'Próximos' },
-              { value: 'PAST', label: 'Pasados' },
-            ]}
+    <PersonShell>
+      <Flex vertical gap="middle">
+        <Typography.Title level={2} style={{ margin: 0 }}>
+          Mis turnos
+        </Typography.Title>
+        <Segmented
+          value={scope}
+          onChange={setScope}
+          options={[
+            { value: 'UPCOMING', label: 'Próximos' },
+            { value: 'PAST', label: 'Pasados' },
+          ]}
+        />
+        {bookings.isPending ? (
+          <Spin />
+        ) : bookings.data?.data.length ? (
+          <Row gutter={[16, 16]}>
+            {bookings.data.data.map((booking) => (
+              <Col key={booking.id} xs={24} md={12} xl={8}>
+                <BookingCard
+                  booking={booking}
+                  upcoming={scope === 'UPCOMING'}
+                  onReschedule={() => setRescheduling(booking)}
+                />
+              </Col>
+            ))}
+          </Row>
+        ) : (
+          <Empty
+            description={
+              scope === 'UPCOMING'
+                ? 'No tenés turnos por delante.'
+                : 'Todavía no hay turnos pasados.'
+            }
           />
-          {bookings.isPending ? (
-            <Spin />
-          ) : bookings.data?.data.length ? (
-            bookings.data.data.map((booking) => (
-              <BookingCard
-                key={booking.id}
-                booking={booking}
-                upcoming={scope === 'UPCOMING'}
-                onReschedule={() => setRescheduling(booking)}
-              />
-            ))
-          ) : (
-            <Empty
-              description={
-                scope === 'UPCOMING'
-                  ? 'No tenés turnos por delante.'
-                  : 'Todavía no hay turnos pasados.'
-              }
-            />
-          )}
-        </Flex>
-        {rescheduling && (
-          <RescheduleModal booking={rescheduling} onClose={() => setRescheduling(null)} />
         )}
-      </Layout.Content>
-    </Layout>
+      </Flex>
+      {rescheduling && (
+        <RescheduleModal booking={rescheduling} onClose={() => setRescheduling(null)} />
+      )}
+    </PersonShell>
   );
 }
 
@@ -98,6 +97,7 @@ function BookingCard({
       title={booking.business.name}
       extra={<Tag color={status.color}>{status.text}</Tag>}
       size="small"
+      style={{ height: '100%' }}
     >
       <Flex vertical gap="small">
         <Typography.Text strong>
