@@ -10,7 +10,7 @@ neon=(npx --yes neonctl@2 --project-id "$NEON_PROJECT_ID" --output json)
 echo "Branch $name creada"
 
 "${neon[@]}" branches list \
-  | jq -r '[(.branches // .)[] | select(.name | startswith("deploy-"))] | sort_by(.created_at) | reverse | .[3:] | .[].id' \
+  | jq -r '[(if type == "array" then . else .branches end)[] | select(.name | startswith("deploy-"))] | sort_by(.created_at) | reverse | .[3:] | .[].id' \
   | while read -r id; do
       "${neon[@]}" branches delete "$id" > /dev/null
       echo "Branch vieja $id borrada"
