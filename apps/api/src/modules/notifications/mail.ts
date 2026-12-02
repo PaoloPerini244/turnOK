@@ -16,6 +16,9 @@ export interface MailSender {
 
 type MailConfig = Pick<Config, 'MAIL_PROVIDER' | 'SMTP_USER' | 'SMTP_PASS' | 'MAIL_FROM'>;
 
+/** Dominio de los usuarios de la demo pública: sus mails no salen, van al log. */
+export const demoMailDomain = '@demo.turnok';
+
 export function createMailSender(config: MailConfig, logger: Logger): MailSender {
   const { MAIL_PROVIDER, SMTP_USER, SMTP_PASS, MAIL_FROM } = config;
   if (!SMTP_USER || !SMTP_PASS) {
@@ -23,6 +26,28 @@ export function createMailSender(config: MailConfig, logger: Logger): MailSender
     logger.warn('Sin buzón de Ethereal: los mails se muestran en el log (pnpm mail:ethereal)');
     return createLogMailSender(logger);
   }
+  return skipDemoMails(
+    createSmtpSender(MAIL_PROVIDER, SMTP_USER, SMTP_PASS, MAIL_FROM, logger),
+    logger,
+  );
+}
+
+/** Los mails a direcciones de la demo (`@demo.turnok`) no se mandan: se registran en el log. */
+export function skipDemoMails(sender: MailSender, logger: Logger): MailSender {
+  const log = createLogMailSender(logger);
+  return {
+    send: (mail) =>
+      mail.to.toLowerCase().endsWith(demoMailDomain) ? log.send(mail) : sender.send(mail),
+  };
+}
+
+function createSmtpSender(
+  MAIL_PROVIDER: MailConfig['MAIL_PROVIDER'],
+  SMTP_USER: string,
+  SMTP_PASS: string,
+  MAIL_FROM: string,
+  logger: Logger,
+): MailSender {
   const transport = nodemailer.createTransport(
     MAIL_PROVIDER === 'gmail'
       ? {

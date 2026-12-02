@@ -5,6 +5,7 @@ import type { Logger } from 'pino';
 import { pinoHttp } from 'pino-http';
 import { errorHandler, notFoundHandler } from './http/errors.ts';
 import { originCheck } from './http/origin-check.ts';
+import { proxyGate } from './http/proxy-gate.ts';
 import { byIp, rateLimit } from './http/rate-limit.ts';
 import { accountRoutes, createRequireAuth, type AuthLimits } from './modules/accounts/routes.ts';
 import type { AccountsService } from './modules/accounts/service.ts';
@@ -41,6 +42,8 @@ export interface AppDeps extends HealthDeps {
   authLimits?: AuthLimits;
   /** Dominio público de R2 para las imágenes (CSP `img-src`). */
   publicFilesUrl?: string | undefined;
+  /** Secreto de la Pages Function: si está, la API solo atiende a través del proxy (D44). */
+  proxySecret?: string | undefined;
 }
 
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -60,6 +63,7 @@ export function createApp({
   drainQueue,
   appUrl,
   authLimits,
+  proxySecret,
   ...deps
 }: AppDeps): Express {
   const app = express();
@@ -113,6 +117,7 @@ export function createApp({
       drain: drainQueue,
     }),
   );
+  if (proxySecret) api.use(proxyGate(proxySecret));
   api.use(originCheck(appUrl));
   api.use(rateLimit({ limit: 300, windowMs: 60_000 }, byIp));
   const requireAuth = createRequireAuth(accounts, appUrl);

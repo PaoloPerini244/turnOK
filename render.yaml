@@ -1,0 +1,54 @@
+# Blueprint de Render (🚀 Deploy): la API en el plan gratis, en Virginia, la misma región que el
+# proyecto de Neon de producción (aws-us-east-1). El deploy no es automático: lo dispara el
+# workflow «Deploy» con el deploy hook, después de correr las migraciones.
+services:
+  - type: web
+    name: turnok-api
+    runtime: node
+    plan: free
+    region: virginia
+    branch: main
+    autoDeployTrigger: 'off'
+    buildCommand: corepack enable && pnpm install --frozen-lockfile --filter @turnok/api...
+    startCommand: pnpm --filter @turnok/api start
+    healthCheckPath: /api/v1/health/live
+    envVars:
+      - key: NODE_VERSION
+        value: '24'
+      - key: NODE_ENV
+        value: production
+      - key: LOG_LEVEL
+        value: info
+      - key: MAIL_PROVIDER
+        value: gmail
+      # Los valores se cargan a mano en el panel de Render (nunca en el repo).
+      - key: APP_URL
+        sync: false
+      - key: DATABASE_URL
+        sync: false
+      - key: DATABASE_URL_DIRECT
+        sync: false
+      - key: SESSION_SECRET
+        generateValue: true
+      - key: CRON_SECRET
+        sync: false
+      - key: PROXY_SECRET
+        sync: false
+      - key: SMTP_USER
+        sync: false
+      - key: SMTP_PASS
+        sync: false
+      - key: MAIL_FROM
+        sync: false
+      - key: R2_ACCOUNT_ID
+        sync: false
+      - key: R2_ACCESS_KEY_ID
+        sync: false
+      - key: R2_SECRET_ACCESS_KEY
+        sync: false
+      - key: R2_BUCKET_PUBLIC
+        value: turnok-public
+      - key: R2_BUCKET_PRIVATE
+        value: turnok-private
+      - key: R2_PUBLIC_BASE_URL
+        sync: false

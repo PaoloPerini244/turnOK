@@ -5,9 +5,11 @@ import { AppError } from '../../http/errors.ts';
 export interface HealthDeps {
   /** Hace una consulta mínima a la base; rechaza si no responde. */
   checkDatabase: () => Promise<void>;
+  /** Commit desplegado (`RENDER_GIT_COMMIT`): el deploy espera a ver el nuevo. */
+  version?: string | undefined;
 }
 
-export function healthRoutes({ checkDatabase }: HealthDeps): Router {
+export function healthRoutes({ checkDatabase, version }: HealthDeps): Router {
   const router = Router();
 
   router.use((_req, res, next) => {
@@ -17,7 +19,7 @@ export function healthRoutes({ checkDatabase }: HealthDeps): Router {
 
   // Vivo: no toca la base (lo llama el cron para que Render no se duerma).
   router.get('/live', (_req, res) => {
-    const body: HealthLive = { status: 'OK' };
+    const body: HealthLive = { status: 'OK', ...(version && { version }) };
     res.json(body);
   });
 

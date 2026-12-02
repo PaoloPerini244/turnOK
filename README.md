@@ -7,10 +7,35 @@
 ![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black)
 ![Ant Design](https://img.shields.io/badge/Ant%20Design-6-1677FF?logo=antdesign&logoColor=white)
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-Neon-4169E1?logo=postgresql&logoColor=white)
+[![Demo](https://img.shields.io/badge/demo-turnok.pages.dev-F38020?logo=cloudflare&logoColor=white)](https://turnok.pages.dev)
 
 Sistema de turnos online **multi-negocio**: cualquier negocio (peluquería, consultorio, taller) se registra y tiene su propia página para que sus clientes saquen turno.
 
-> 🚧 En construcción. Por ahora está la base del proyecto (hito 0); las funciones llegan en los próximos hitos.
+**[Ver la demo](https://turnok.pages.dev)** · [Página de un negocio](https://turnok.pages.dev/peluqueria-demo)
+
+<!-- GIF del recorrido: reservar → subir comprobante → aprobar (docs/demo.gif) -->
+
+## Qué hace
+
+- **Página pública por negocio** (`/tu-negocio`, con QR): servicios, profesionales y horarios libres.
+- **Reservas sin doble turno**: la base rechaza dos turnos que se pisan, aunque lleguen a la vez.
+- **Cobro con comprobante**: seña o total por transferencia; el cliente sube el comprobante y el negocio lo aprueba. Sin comprobante, el turno vence solo.
+- **Agenda y clientes**: por día y profesional, ausencias, notas, bloqueo de clientes.
+- **Avisos**: confirmación, cancelación, reprogramación y recordatorio 24 h antes, por mail.
+- **Equipo**: administradores y empleados, con invitación por mail y permisos por rol.
+- **Privacidad y auditoría**: descargar tus datos, borrar tu cuenta y registro de acciones del negocio.
+
+## Demo
+
+En <https://turnok.pages.dev> (la API duerme cuando no se usa: el primer pedido puede tardar unos segundos). Usuarios de prueba, todos con la contraseña `turnok-demo-2026` (también aparecen como botones en la pantalla de login):
+
+| Rol            | Mail                   |
+| -------------- | ---------------------- |
+| Administradora | `admin@demo.turnok`    |
+| Empleada       | `empleado@demo.turnok` |
+| Cliente        | `cliente@demo.turnok`  |
+
+Los datos de la demo se reinician cada noche y los mails a `@demo.turnok` no se mandan. Si te registrás con tu mail, los mails llegan de verdad.
 
 ## Stack
 
@@ -20,14 +45,17 @@ Sistema de turnos online **multi-negocio**: cualquier negocio (peluquería, cons
 | Backend       | Node.js 24 + Express 5 + TypeScript (monolito modular)               |
 | Base de datos | PostgreSQL en Neon, con Kysely y sus migraciones                     |
 | Validación    | Zod, con esquemas compartidos entre front y back (`packages/shared`) |
-| Calidad       | ESLint, Prettier, Vitest, Supertest y GitHub Actions                 |
+| Calidad       | ESLint, Prettier, Vitest, Supertest, Playwright + axe y Semgrep      |
+| Hosting       | Cloudflare Pages + Worker, Render, Neon y R2 (planes gratis)         |
 
 ## Estructura
 
 ```text
 apps/
-  api/        API Express (módulos en src/modules, base en src/db)
-  web/        SPA con React + Vite + Ant Design
+  api/          API Express (módulos en src/modules, base en src/db)
+  web/          SPA con React + Vite + Ant Design (y la Pages Function /api en functions/)
+  cron-worker/  Worker de Cloudflare que dispara las tareas programadas
+  e2e/          tests de punta a punta con Playwright
 packages/
   shared/     esquemas Zod y tipos compartidos
 ```
@@ -54,6 +82,7 @@ Comprobar que todo está conectado: <http://localhost:5180/api/v1/health/ready>.
 | ------------------------------ | ---------------------------------------------------------- |
 | `pnpm dev`                     | Levanta API y web en modo desarrollo                       |
 | `pnpm db:migrate`              | Aplica las migraciones pendientes                          |
+| `pnpm db:seed`                 | Carga (o reinicia) los datos de la demo                    |
 | `pnpm test`                    | Tests unitarios                                            |
 | `pnpm test:integration`        | Tests de integración (necesitan una base; corren en el CI) |
 | `pnpm lint` / `pnpm typecheck` | ESLint, Prettier y tipos                                   |

@@ -104,6 +104,8 @@ const app = createApp({
   appUrl: config.APP_URL,
   checkDatabase: () => checkDatabase(db),
   publicFilesUrl: config.R2_PUBLIC_BASE_URL,
+  proxySecret: config.PROXY_SECRET,
+  version: process.env.RENDER_GIT_COMMIT,
 });
 
 const server = app.listen(config.PORT, () => {
