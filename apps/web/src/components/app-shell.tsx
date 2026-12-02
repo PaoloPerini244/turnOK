@@ -205,13 +205,14 @@ function UserMenu({ compact, guestActions }: { compact: boolean; guestActions: b
         loading={logout.isPending}
       >
         <Flex align="center" gap="small">
-          <Avatar
-            size={24}
-            aria-hidden
-            style={{ fontSize: 12, background: token.colorPrimary, color: token.colorWhite }}
-          >
-            {initials(user.name)}
-          </Avatar>
+          <span aria-hidden="true">
+            <Avatar
+              size={24}
+              style={{ fontSize: 12, background: token.colorPrimary, color: token.colorWhite }}
+            >
+              {initials(user.name)}
+            </Avatar>
+          </span>
           {!compact && <span>{firstName}</span>}
         </Flex>
       </Button>
