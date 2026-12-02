@@ -58,8 +58,6 @@ printf %s "$CLOUDFLARE_ACCOUNT_ID" | gh secret set CLOUDFLARE_ACCOUNT_ID --env p
 gh variable set NEON_PROJECT_ID --env production -R "$REPO" --body "$NEON_PROJECT_ID"
 gh variable set APP_URL --env production -R "$REPO" --body "$APP_URL"
 gh variable set API_ORIGIN --env production -R "$REPO" --body "$API_ORIGIN"
-gh variable set BACKUP_S3_ENDPOINT --env production -R "$REPO" --body https://br-still-unit-bc6g23j4.storage.c-16.us-east-1.aws.neon.tech
-gh variable set BACKUP_S3_BUCKET --env production -R "$REPO" --body turnok-backups
 echo "✔ Pages, Worker y GitHub listos. Faltan en GitHub (gh secret set <NOMBRE> --env production):"
-echo "  NEON_API_KEY, CLOUDFLARE_API_TOKEN, RENDER_DEPLOY_HOOK_URL,"
-echo "  BACKUP_S3_ACCESS_KEY_ID y BACKUP_S3_SECRET_ACCESS_KEY (credencial del proyecto turnok-backups)"
+echo "  NEON_API_KEY, CLOUDFLARE_API_TOKEN y RENDER_DEPLOY_HOOK_URL."
+echo "  Los backups se preparan aparte: scripts/setup-backups.sh"

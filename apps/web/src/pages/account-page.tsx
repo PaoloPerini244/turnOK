@@ -190,7 +190,8 @@ function PrivacyCard() {
         <Typography.Text>
           Si borrás la cuenta, los negocios conservan tus turnos pasados sin tu nombre ni tus datos
           de contacto, y tus comprobantes se borran. Antes tenés que cancelar los turnos que tengas
-          por venir.
+          por venir. Lo borrado sigue hasta 15 días en las copias de seguridad cifradas y después se
+          elimina solo.
         </Typography.Text>
         <Button danger onClick={() => setOpen(true)}>
           Borrar mi cuenta
