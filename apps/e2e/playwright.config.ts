@@ -1,0 +1,45 @@
+import { defineConfig, devices } from '@playwright/test';
+
+// E2E de los recorridos principales (ver 🛠️ Guía de desarrollo › Tests). Corren en el CI contra
+// un Postgres temporal: levantan la API (3100) y la web (5180, que pasa /api a la API).
+const appUrl = 'http://localhost:5180';
+const databaseUrl = process.env.DATABASE_URL ?? '';
+
+export default defineConfig({
+  testDir: './tests',
+  fullyParallel: true,
+  forbidOnly: !!process.env.CI,
+  retries: 1,
+  workers: process.env.CI ? 2 : undefined,
+  reporter: process.env.CI ? [['list'], ['html', { open: 'never' }]] : 'list',
+  use: {
+    baseURL: appUrl,
+    locale: 'es-AR',
+    timezoneId: 'America/Argentina/Cordoba',
+    trace: 'retain-on-failure',
+  },
+  projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
+  webServer: [
+    {
+      name: 'API',
+      command: 'pnpm --filter @turnok/api start',
+      url: 'http://localhost:3100/api/v1/health',
+      reuseExistingServer: !process.env.CI,
+      env: {
+        NODE_ENV: 'test',
+        APP_URL: appUrl,
+        DATABASE_URL: databaseUrl,
+        DATABASE_URL_DIRECT: process.env.DATABASE_URL_DIRECT ?? databaseUrl,
+        SESSION_SECRET: 's'.repeat(32),
+        CRON_SECRET: 'c'.repeat(32),
+        LOG_LEVEL: 'warn',
+      },
+    },
+    {
+      name: 'Web',
+      command: 'pnpm --filter @turnok/web dev',
+      url: appUrl,
+      reuseExistingServer: !process.env.CI,
+    },
+  ],
+});
