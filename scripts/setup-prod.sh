@@ -1,0 +1,60 @@
+#!/usr/bin/env bash
+# Prepara los secretos de producción (🚀 Deploy). Se corre una vez desde la raíz del repo, con
+# wrangler, neonctl y gh con sesión iniciada. Se puede repetir: no cambia los secretos ya creados.
+#
+# 1. Genera CRON_SECRET y PROXY_SECRET y arma .env.production.local (ignorado por git) con todo
+#    lo que va en Render, incluidas las cadenas del proyecto de Neon de producción.
+# 2. Carga PROXY_SECRET y API_ORIGIN en Cloudflare Pages y CRON_SECRET en el Worker.
+# 3. Crea el environment «production» de GitHub con sus variables y los secretos conocidos.
+#
+# Uso: scripts/setup-prod.sh [URL de la API en Render]
+set -euo pipefail
+
+API_ORIGIN="${1:-https://turnok-api.onrender.com}"
+APP_URL=https://turnok.pages.dev
+NEON_PROJECT_ID=hidden-mud-46917444
+CLOUDFLARE_ACCOUNT_ID=222a4696e49c94ba3f41e7db6a639396
+REPO=PaoloPerini244/turnOK
+ENV_FILE=.env.production.local
+WRANGLER="$PWD/apps/cron-worker/node_modules/.bin/wrangler"
+
+umask 077
+neon_url() {
+  npx --yes neonctl@2 connection-string main --project-id "$NEON_PROJECT_ID" --ssl verify-full "$@"
+}
+
+if [ ! -f "$ENV_FILE" ]; then
+  cat > "$ENV_FILE" <<EOF
+# Producción de turnOK: valores para pegar en Render (Environment). Nunca va a git.
+APP_URL=$APP_URL
+DATABASE_URL=$(neon_url --pooled)
+DATABASE_URL_DIRECT=$(neon_url)
+CRON_SECRET=$(openssl rand -base64 33 | tr -d '\n')
+PROXY_SECRET=$(openssl rand -base64 33 | tr -d '\n')
+MAIL_FROM="turnOK <COMPLETAR@gmail.com>"
+SMTP_USER=COMPLETAR@gmail.com
+SMTP_PASS=COMPLETAR_contraseña_de_aplicación
+R2_ACCOUNT_ID=$CLOUDFLARE_ACCOUNT_ID
+R2_ACCESS_KEY_ID=COMPLETAR
+R2_SECRET_ACCESS_KEY=COMPLETAR
+R2_PUBLIC_BASE_URL=COMPLETAR_https://pub-xxxx.r2.dev
+EOF
+  echo "✔ $ENV_FILE creado (completá Gmail y R2 antes de pegarlo en Render)"
+fi
+value() { grep "^$1=" "$ENV_FILE" | cut -d= -f2-; }
+
+# Pages: se corre fuera de apps/cron-worker para que wrangler no lea el wrangler.jsonc del Worker.
+(cd "$(mktemp -d)" && value PROXY_SECRET | "$WRANGLER" pages secret put PROXY_SECRET --project-name turnok)
+(cd "$(mktemp -d)" && printf %s "$API_ORIGIN" | "$WRANGLER" pages secret put API_ORIGIN --project-name turnok)
+(cd apps/cron-worker && value CRON_SECRET | "$WRANGLER" secret put CRON_SECRET)
+
+gh api -X PUT "repos/$REPO/environments/production" > /dev/null
+value DATABASE_URL_DIRECT | gh secret set DATABASE_URL_DIRECT --env production -R "$REPO"
+printf %s "$CLOUDFLARE_ACCOUNT_ID" | gh secret set CLOUDFLARE_ACCOUNT_ID --env production -R "$REPO"
+gh variable set NEON_PROJECT_ID --env production -R "$REPO" --body "$NEON_PROJECT_ID"
+gh variable set APP_URL --env production -R "$REPO" --body "$APP_URL"
+gh variable set API_ORIGIN --env production -R "$REPO" --body "$API_ORIGIN"
+gh variable set R2_BUCKET_BACKUPS --env production -R "$REPO" --body turnok-backups
+echo "✔ Pages, Worker y GitHub listos. Faltan en GitHub (gh secret set <NOMBRE> --env production):"
+echo "  NEON_API_KEY, CLOUDFLARE_API_TOKEN, RENDER_DEPLOY_HOOK_URL,"
+echo "  R2_BACKUP_ACCESS_KEY_ID y R2_BACKUP_SECRET_ACCESS_KEY"
