@@ -3,7 +3,12 @@ import { z } from 'zod';
 const dateTime = z.iso.datetime({ offset: true });
 
 /** Comprobantes: JPG, PNG, WEBP o PDF, hasta 5 MB (ver 🔐 Seguridad › Subida de archivos). */
-export const receiptContentTypes = ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'] as const;
+export const receiptContentTypes = [
+  'image/jpeg',
+  'image/png',
+  'image/webp',
+  'application/pdf',
+] as const;
 export const RECEIPT_MAX_BYTES = 5 * 1024 * 1024;
 
 export const receiptUploadInputSchema = z.object({

@@ -137,7 +137,12 @@ async function chargingBusiness() {
   const business = await bookableBusiness();
   await business.owner.agent
     .patch(`${business.base}/settings`)
-    .send({ paymentMode: 'FULL', paymentWindowMinutes: 30, transferAlias: 'peluqueria.centro' })
+    .send({
+      paymentMode: 'FULL',
+      paymentWindowMinutes: 30,
+      transferAlias: 'peluqueria.centro',
+      transferHolder: 'Ana Pérez',
+    })
     .expect(200);
   return business;
 }
