@@ -49,13 +49,21 @@ async function tokenSentTo(email: string, path: string) {
   return token;
 }
 
-/** Persona con cuenta y, si `verified`, con el mail confirmado. */
+/**
+ * Persona con sesión. La sesión empieza al confirmar el mail; `verified: false` simula una sesión
+ * de antes de ese cambio, con el mail sin confirmar.
+ */
 async function person({ verified = true, email = newEmail() } = {}) {
   const agent = request.agent(app);
   await agent.post('/api/v1/auth/register').send({ name: 'Persona', email, password }).expect(202);
-  if (verified) {
-    const token = await tokenSentTo(email, '/verificar-mail');
-    await agent.post('/api/v1/auth/verify-email').send({ token }).expect(200);
+  const token = await tokenSentTo(email, '/verificar-mail');
+  await agent.post('/api/v1/auth/verify-email').send({ token }).expect(200);
+  if (!verified) {
+    await db
+      .updateTable('users')
+      .set({ email_verified_at: null })
+      .where('email', '=', email)
+      .execute();
   }
   return { agent, email };
 }
