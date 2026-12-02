@@ -47,9 +47,9 @@ async function linkSentTo(email: string, path: string) {
 async function person() {
   const email = newEmail();
   const agent = request.agent(app);
-  await agent.post('/api/v1/auth/register').send({ name: 'Cliente', email, password }).expect(201);
+  await agent.post('/api/v1/auth/register').send({ name: 'Cliente', email, password }).expect(202);
   const token = await linkSentTo(email, '/verificar-mail');
-  await agent.post('/api/v1/auth/verify-email').send({ token }).expect(204);
+  await agent.post('/api/v1/auth/verify-email').send({ token }).expect(200);
   return { agent, email };
 }
 
@@ -167,14 +167,32 @@ describe('reservar en la página pública', () => {
 
     // El mail de confirmación trae el enlace para ver, cancelar o agregar al calendario.
     const token = await linkSentTo(client.email, '/turnos/ver');
-    const viaMail = await request(app).get(`/api/v1/public/bookings/${token}`).expect(200);
+    // El token va en una cabecera, nunca en la URL de la API (que queda en los logs).
+    const viaMail = await request(app)
+      .get('/api/v1/public/booking')
+      .set('X-Booking-Token', token)
+      .expect(200);
     expect(viaMail.body.id).toBe(res.body.booking.id);
-    const ics = await request(app).get(`/api/v1/public/bookings/${token}/calendar.ics`).expect(200);
+    await request(app).get(`/api/v1/public/bookings/${token}`).expect(404);
+    await request(app).get('/api/v1/public/booking').expect(404);
+    const ics = await request(app)
+      .get('/api/v1/public/booking/calendar.ics')
+      .set('X-Booking-Token', token)
+      .expect(200);
     expect(ics.headers['content-type']).toContain('text/calendar');
     expect(ics.text).toContain('SUMMARY:Corte en Peluquería Centro');
 
     // Mis turnos.
     const mine = await client.agent.get('/api/v1/me/bookings').expect(200);
+    // Un cursor que no armó la API es un error de validación, no un 500.
+    for (const cursor of ['roto', 'no-es-fecha_00000000-0000-0000-0000-000000000000']) {
+      const bad = await client.agent.get('/api/v1/me/bookings').query({ cursor });
+      expect(bad.status).toBe(422);
+    }
+    const badCustomers = await business.owner.agent
+      .get(`${business.base}/customers`)
+      .query({ cursor: 'no es base64url!' });
+    expect(badCustomers.status).toBe(422);
     expect(mine.body.data.map((b: { id: string }) => b.id)).toEqual([res.body.booking.id]);
   });
 

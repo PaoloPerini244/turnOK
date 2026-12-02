@@ -33,6 +33,8 @@ export function buildTestApp(deps: {
   authLimits?: AuthLimits;
   isPasswordPwned?: (password: string) => Promise<boolean>;
   now?: () => Date;
+  /** Para simular pedidos que llegan por el proxy de Pages con la IP del cliente. */
+  proxySecret?: string;
 }) {
   const { db, queue, mails } = deps;
   const common = { db, queue, mailSender: mails, logger, appUrl, tokenSecret: 'x'.repeat(32) };
@@ -73,6 +75,7 @@ export function buildTestApp(deps: {
     drainQueue: () => queue.drain(),
     appUrl,
     authLimits: deps.authLimits ?? relaxedLimits,
+    proxySecret: deps.proxySecret,
     checkDatabase: () => checkDatabase(db),
   });
   return {

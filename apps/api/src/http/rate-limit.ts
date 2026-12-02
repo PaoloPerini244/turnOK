@@ -72,3 +72,49 @@ export const byBodyEmail = (req: Request): string | undefined => {
   const email: unknown = (req.body as { email?: unknown } | undefined)?.email;
   return typeof email === 'string' ? email.trim().toLowerCase() : undefined;
 };
+
+/** Clave por cuenta e IP: quien falla desde otra IP no bloquea al dueño de la cuenta. */
+export const byBodyEmailAndIp = (req: Request): string | undefined => {
+  const email = byBodyEmail(req);
+  return email === undefined ? undefined : `${email}|${byIp(req)}`;
+};
+
+export interface FailureDelay {
+  /** Cuánto esperar (ms) antes de probar la contraseña de esta clave. */
+  delayFor(key: string): number;
+  fail(key: string): void;
+  reset(key: string): void;
+}
+
+/**
+ * Demora progresiva por cuenta en vez de bloqueo: pasados `limit` fallos seguidos, cada intento
+ * espera el doble (1 s, 2 s, 4 s… hasta 10 s). Frena a quien prueba contraseñas sin dejar afuera
+ * al dueño, que entra igual con la suya. Se olvida tras `windowMs` sin fallos o al entrar bien.
+ */
+export function createFailureDelay(
+  { limit, windowMs }: RateLimitRule,
+  now: () => number = Date.now,
+): FailureDelay {
+  const failures = new Map<string, { count: number; expiresAt: number }>();
+  const current = (key: string) => {
+    const entry = failures.get(key);
+    if (entry && entry.expiresAt <= now()) failures.delete(key);
+    return failures.get(key)?.count ?? 0;
+  };
+  return {
+    delayFor(key) {
+      const count = current(key);
+      return count < limit ? 0 : Math.min(1000 * 2 ** (count - limit), 10_000);
+    },
+    fail(key) {
+      const time = now();
+      if (failures.size > 10_000) {
+        for (const [k, entry] of failures) if (entry.expiresAt <= time) failures.delete(k);
+      }
+      failures.set(key, { count: current(key) + 1, expiresAt: time + windowMs });
+    },
+    reset(key) {
+      failures.delete(key);
+    },
+  };
+}

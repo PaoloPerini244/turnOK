@@ -1,6 +1,7 @@
 import type { HealthLive, HealthReady } from '@turnok/shared';
 import { Router } from 'express';
 import { AppError } from '../../http/errors.ts';
+import { byIp, rateLimit } from '../../http/rate-limit.ts';
 
 export interface HealthDeps {
   /** Hace una consulta mínima a la base; rechaza si no responde. */
@@ -24,7 +25,8 @@ export function healthRoutes({ checkDatabase, version }: HealthDeps): Router {
   });
 
   // Listo: la API puede atender pedidos porque la base responde.
-  router.get('/ready', async (req, res) => {
+  // Toca la base: con límite, para que no sirva para despertarla o cansarla desde afuera.
+  router.get('/ready', rateLimit({ limit: 30, windowMs: 60_000 }, byIp), async (req, res) => {
     try {
       await checkDatabase();
     } catch (err) {

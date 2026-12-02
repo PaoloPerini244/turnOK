@@ -12,7 +12,7 @@ import type { Database } from '../../db/schema.ts';
 import { AppError } from '../../http/errors.ts';
 import type { MailSender } from '../notifications/mail.ts';
 import type { JobQueue } from '../notifications/queue.ts';
-import { resetPasswordMail, verifyEmailMail } from './emails.ts';
+import { alreadyRegisteredMail, resetPasswordMail, verifyEmailMail } from './emails.ts';
 import { hashPassword, verifyPassword } from './passwords.ts';
 import * as repo from './repository.ts';
 import { hashToken, newToken } from './tokens.ts';
@@ -27,6 +27,7 @@ const RESET_PASSWORD_TTL_MS = 15 * MINUTE;
 export const jobs = {
   verificationRequested: 'account.verification-requested',
   passwordResetRequested: 'account.password-reset-requested',
+  registeredAgain: 'account.registered-again',
 } as const;
 
 const verificationJobSchema = z.object({ userId: z.string() });
@@ -121,10 +122,15 @@ export function createAccountsService(deps: AccountsDeps) {
   }
 
   return {
-    async register(input: z.output<typeof registerInputSchema>, meta: RequestMeta) {
+    /**
+     * Misma respuesta exista o no la cuenta (no revela qué mails están registrados): la cuenta
+     * nueva recibe el enlace para confirmar el mail y la que ya existe, un aviso. La sesión
+     * empieza al confirmar el mail, así «registrarse y entrar» tampoco lo revela.
+     */
+    async register(input: z.output<typeof registerInputSchema>) {
       await assertNotPwned(input.password);
       const passwordHash = await hashPassword(input.password);
-      const result = await db
+      await db
         .transaction()
         .execute(async (trx) => {
           const user = await repo.insertUser(trx, {
@@ -132,25 +138,26 @@ export function createAccountsService(deps: AccountsDeps) {
             name: input.name,
             password_hash: passwordHash,
           });
-          const token = await startSession(trx, user.id, meta);
           await queue.send(trx, jobs.verificationRequested, { userId: user.id });
-          return { user: toUser(user), token };
         })
-        .catch((err: unknown) => {
-          if (isUniqueViolation(err)) {
-            throw new AppError(409, 'CONFLICT', 'Ya existe una cuenta con ese mail. Probá entrar.');
-          }
-          throw err;
+        .catch(async (err: unknown) => {
+          if (!isUniqueViolation(err)) throw err;
+          await db
+            .transaction()
+            .execute((trx) => queue.send(trx, jobs.registeredAgain, { email: input.email }));
         });
       sendQueuedMails();
-      return result;
     },
 
-    async verifyEmail(token: string) {
-      await db.transaction().execute(async (trx) => {
+    /** Confirma el mail y abre la sesión: abrir el enlace prueba que el mail es suyo. */
+    async verifyEmail(token: string, meta: RequestMeta) {
+      return db.transaction().execute(async (trx) => {
         const userId = await repo.consumeEmailToken(trx, 'verify_email', hash(token), now());
         if (!userId) throw invalidLink();
         await repo.markEmailVerified(trx, userId, now());
+        const row = await repo.findUserById(trx, userId);
+        if (!row) throw invalidLink();
+        return { user: toUser(row), token: await startSession(trx, userId, meta) };
       });
     },
 
@@ -166,7 +173,9 @@ export function createAccountsService(deps: AccountsDeps) {
       const row = await repo.findUserByEmail(db, input.email);
       dummyHash ??= hashPassword('contraseña-de-relleno-para-igualar-tiempos');
       const ok = await verifyPassword(row?.password_hash ?? (await dummyHash), input.password);
-      if (!row || !ok) {
+      // Sin el mail confirmado no se entra (con la misma respuesta): si no, registrarse con
+      // una contraseña propia y probar entrar revelaría si el mail ya tenía cuenta.
+      if (!row || !ok || !row.email_verified_at) {
         // Sin el mail (dato personal): la IP alcanza para ver intentos repetidos en los logs.
         logger.warn({ event: 'login_failed', ip: meta.ip }, 'inicio de sesión fallido');
         throw new AppError(401, 'UNAUTHENTICATED', 'Mail o contraseña incorrectos');
@@ -256,6 +265,25 @@ export function createAccountsService(deps: AccountsDeps) {
         const token = await issueLink(user.id, 'verify_email');
         await mailSender.send(
           verifyEmailMail(user.email, user.name, `${appUrl}/verificar-mail?token=${token}`),
+        );
+      },
+      /** Alguien se registró con un mail que ya tiene cuenta. */
+      async [jobs.registeredAgain](data: unknown) {
+        const { email } = passwordResetJobSchema.parse(data);
+        const user = await repo.findUserByEmail(db, email);
+        if (!user) return;
+        if (!user.email_verified_at) {
+          const token = await issueLink(user.id, 'verify_email');
+          await mailSender.send(
+            verifyEmailMail(user.email, user.name, `${appUrl}/verificar-mail?token=${token}`),
+          );
+          return;
+        }
+        await mailSender.send(
+          alreadyRegisteredMail(user.email, user.name, {
+            login: `${appUrl}/entrar`,
+            reset: `${appUrl}/recuperar-clave`,
+          }),
         );
       },
       async [jobs.passwordResetRequested](data: unknown) {

@@ -44,10 +44,12 @@ function useSessionMutation<Input, Output>(fn: (input: Input) => Promise<Output>
   });
 }
 
+/** Crea la cuenta sin sesión: la sesión empieza al abrir el enlace del mail (ver 🔐 Seguridad). */
 export const useRegister = () =>
-  useSessionMutation((input: RegisterInput) =>
-    apiRequest('/auth/register', { method: 'POST', body: input, schema: meSchema }),
-  );
+  useMutation({
+    mutationFn: (input: RegisterInput) =>
+      apiRequest('/auth/register', { method: 'POST', body: input }),
+  });
 
 export const useLogin = () =>
   useSessionMutation((input: LoginInput) =>
@@ -68,7 +70,7 @@ export const useDeleteAccount = () =>
 
 export const useVerifyEmail = () =>
   useSessionMutation((token: string) =>
-    apiRequest('/auth/verify-email', { method: 'POST', body: { token } }),
+    apiRequest('/auth/verify-email', { method: 'POST', body: { token }, schema: meSchema }),
   );
 
 export const useResendVerification = () =>

@@ -28,6 +28,19 @@ beforeAll(async () => {
 afterAll(() => db.destroy());
 
 describe('base de datos', () => {
+  it('el usuario de la base tiene tiempos máximos de consulta y de transacción abierta', async () => {
+    // El rol aplica desde la próxima conexión: una conexión nueva, después de migrar.
+    const fresh = createDatabase(url, { max: 1 });
+    try {
+      const { rows } = await sql<{ statement: string; idle: string }>`
+        select current_setting('statement_timeout') as statement,
+               current_setting('idle_in_transaction_session_timeout') as idle`.execute(fresh);
+      expect(rows[0]).toEqual({ statement: '15s', idle: '30s' });
+    } finally {
+      await fresh.destroy();
+    }
+  });
+
   it('las migraciones dejan instalada la extensión citext', async () => {
     const { rows } = await sql<{ ok: boolean }>`
       select exists (select 1 from pg_extension where extname = 'citext') as ok
@@ -60,5 +73,11 @@ describe('base de datos', () => {
     const res = await request(app).get('/api/v1/health/ready');
     expect(res.status).toBe(200);
     expect(res.body).toEqual({ status: 'OK', database: 'UP' });
+
+    // Toca la base: tiene límite por IP (30 por minuto).
+    for (let i = 1; i < 30; i++) await request(app).get('/api/v1/health/ready').expect(200);
+    const limited = await request(app).get('/api/v1/health/ready');
+    expect(limited.status).toBe(429);
+    expect(limited.body.error.code).toBe('RATE_LIMITED');
   });
 });

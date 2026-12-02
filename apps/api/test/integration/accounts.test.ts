@@ -58,44 +58,64 @@ async function linkTokenSentTo(email: string, path: string) {
   return token;
 }
 
+/** Pide crear la cuenta: siempre 202, sin sesión. */
+async function signUp(email: string, name = 'Ana') {
+  const res = await request(app).post('/api/v1/auth/register').send({ name, email, password });
+  expect(res.status).toBe(202);
+  expect(res.headers['set-cookie']).toBeUndefined();
+  return res;
+}
+
+/** Cuenta con el mail confirmado y la sesión abierta en `agent` (la abre el enlace del mail). */
 async function register(email = newEmail()) {
+  await signUp(email);
   const agent = request.agent(app);
-  const res = await agent.post('/api/v1/auth/register').send({ name: 'Ana', email, password });
-  expect(res.status).toBe(201);
+  const token = await linkTokenSentTo(email, '/verificar-mail');
+  const res = await agent.post('/api/v1/auth/verify-email').send({ token });
+  expect(res.status).toBe(200);
   return { agent, email, res };
 }
 
 describe('registro y verificación de mail', () => {
-  it('crea la cuenta, deja la sesión iniciada y manda el mail de verificación', async () => {
-    const { agent, email, res } = await register();
-    expect(res.body.user).toMatchObject({ email, name: 'Ana', emailVerified: false });
+  it('crea la cuenta sin sesión y el enlace del mail la confirma y abre la sesión', async () => {
+    const email = newEmail();
+    await signUp(email);
+    expect((await request(app).post('/api/v1/auth/login').send({ email, password })).status).toBe(
+      401,
+    );
+
+    const agent = request.agent(app);
+    const token = await linkTokenSentTo(email, '/verificar-mail');
+    const res = await agent.post('/api/v1/auth/verify-email').send({ token });
+    expect(res.status).toBe(200);
+    expect(res.body.user).toMatchObject({ email, name: 'Ana', emailVerified: true });
     const cookie = String(res.headers['set-cookie']);
     expect(cookie).toMatch(/sid=/);
     expect(cookie).toMatch(/HttpOnly/i);
     expect(cookie).toMatch(/SameSite=Lax/i);
     expect(res.headers['cache-control']).toBe('private, no-store');
-
-    const token = await linkTokenSentTo(email, '/verificar-mail');
-    const verify = await agent.post('/api/v1/auth/verify-email').send({ token });
-    expect(verify.status).toBe(204);
-
-    const me = await agent.get('/api/v1/me');
-    expect(me.status).toBe(200);
-    expect(me.body.user.emailVerified).toBe(true);
+    expect((await agent.get('/api/v1/me')).body.user.emailVerified).toBe(true);
 
     // El enlace sirve una sola vez.
-    const again = await agent.post('/api/v1/auth/verify-email').send({ token });
+    const again = await request(app).post('/api/v1/auth/verify-email').send({ token });
     expect(again.status).toBe(400);
   });
 
-  it('guarda el mail en minúsculas y no deja repetirlo', async () => {
-    const email = newEmail();
-    await register(email.toUpperCase());
-    const res = await request(app)
-      .post('/api/v1/auth/register')
-      .send({ name: 'Otra', email, password });
-    expect(res.status).toBe(409);
-    expect(res.body.error.code).toBe('CONFLICT');
+  it('no revela si el mail ya tiene cuenta: responde igual y le avisa al dueño', async () => {
+    const { email } = await register();
+    const before = mails.sent.length;
+    const res = await signUp(email.toUpperCase(), 'Otra');
+    expect(res.body).toEqual({});
+    await queue.drain();
+    const notice = mails.sent.slice(before).find((m) => m.to === email);
+    expect(notice?.subject).toBe('Ya tenés cuenta en turnOK');
+    // La contraseña de la cuenta sigue siendo la del dueño.
+    expect(
+      (await request(app).post('/api/v1/auth/login').send({ email, password: 'otra' })).status,
+    ).not.toBe(200);
+    expect((await request(app).post('/api/v1/auth/login').send({ email, password })).status).toBe(
+      200,
+    );
   });
 
   it('rechaza contraseñas cortas y filtradas', async () => {
@@ -111,16 +131,19 @@ describe('registro y verificación de mail', () => {
     expect(leaked.body.error.details[0].path).toEqual(['password']);
   });
 
-  it('reenviar la verificación manda un enlace nuevo y vence el anterior', async () => {
-    const { agent, email } = await register();
+  it('registrarse otra vez sin haber confirmado manda un enlace nuevo y vence el anterior', async () => {
+    const email = newEmail();
+    await signUp(email);
     const first = await linkTokenSentTo(email, '/verificar-mail');
-    expect((await agent.post('/api/v1/auth/resend-verification')).status).toBe(204);
+    await signUp(email);
     const second = await linkTokenSentTo(email, '/verificar-mail');
     expect(second).not.toBe(first);
-    expect((await agent.post('/api/v1/auth/verify-email').send({ token: first })).status).toBe(400);
-    expect((await agent.post('/api/v1/auth/verify-email').send({ token: second })).status).toBe(
-      204,
-    );
+    expect(
+      (await request(app).post('/api/v1/auth/verify-email').send({ token: first })).status,
+    ).toBe(400);
+    expect(
+      (await request(app).post('/api/v1/auth/verify-email').send({ token: second })).status,
+    ).toBe(200);
   });
 });
 
@@ -172,19 +195,44 @@ describe('entrar y salir', () => {
     expect(res.status).toBe(403);
   });
 
-  it('limita los intentos de login por cuenta', async () => {
-    const limited = buildApp({
-      ...relaxedLimits,
-      loginPerAccount: { limit: 2, windowMs: 60_000 },
+  it('limita los intentos por cuenta e IP sin dejar afuera al dueño desde otra IP', async () => {
+    const limited = buildTestApp({
+      db,
+      queue,
+      mails,
+      proxySecret: 'secreto-del-proxy',
+      authLimits: { ...relaxedLimits, loginPerAccountIp: { limit: 2, windowMs: 60_000 } },
     }).app;
-    const email = newEmail();
-    const attempt = () => request(limited).post('/api/v1/auth/login').send({ email, password });
-    expect((await attempt()).status).toBe(401);
-    expect((await attempt()).status).toBe(401);
-    const blocked = await attempt();
+    const { email } = await register();
+    const from = (ip: string, pass: string) =>
+      request(limited)
+        .post('/api/v1/auth/login')
+        .set('X-Proxy-Secret', 'secreto-del-proxy')
+        .set('X-Client-IP', ip)
+        .send({ email, password: pass });
+    expect((await from('203.0.113.9', 'no es la clave')).status).toBe(401);
+    expect((await from('203.0.113.9', 'no es la clave')).status).toBe(401);
+    const blocked = await from('203.0.113.9', password);
     expect(blocked.status).toBe(429);
     expect(blocked.body.error.code).toBe('RATE_LIMITED');
     expect(blocked.headers['retry-after']).toBeDefined();
+    // El dueño, desde su IP, entra igual.
+    expect((await from('198.51.100.7', password)).status).toBe(200);
+  });
+});
+
+describe('mails por cuenta', () => {
+  it('limita los registros con el mismo mail (cada uno le manda un mail al dueño)', async () => {
+    const limited = buildApp({
+      ...relaxedLimits,
+      mailsPerAccount: { limit: 2, windowMs: 60_000 },
+    }).app;
+    const email = newEmail();
+    const attempt = () =>
+      request(limited).post('/api/v1/auth/register').send({ name: 'Ana', email, password });
+    expect((await attempt()).status).toBe(202);
+    expect((await attempt()).status).toBe(202);
+    expect((await attempt()).status).toBe(429);
   });
 });
 

@@ -191,14 +191,40 @@ export const customerUpdateSchema = z.object({
   notes: z.string().trim().max(2000).nullable(),
 });
 
+const uuidLike = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const invalidCursor = 'El cursor de la página no es válido';
+
+/**
+ * Cursor de clientes: `[nombre, id]` en JSON y base64url (lo arma la API). Acá se valida la forma;
+ * si el contenido no cierra, la API empieza desde el principio.
+ */
+const customersCursorSchema = z
+  .string()
+  .max(200)
+  .regex(/^[\w-]+$/, invalidCursor);
+
+/** Cursor de «mis turnos»: `inicio ISO_id`. */
+const myBookingsCursorSchema = z
+  .string()
+  .max(200)
+  .refine((cursor) => {
+    const [at = '', id = '', ...rest] = cursor.split('_');
+    return (
+      rest.length === 0 &&
+      uuidLike.test(id) &&
+      /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(at) &&
+      !Number.isNaN(Date.parse(at))
+    );
+  }, invalidCursor);
+
 export const customersQuerySchema = z.object({
   query: z.string().trim().max(100).optional(),
-  cursor: z.string().max(200).optional(),
+  cursor: customersCursorSchema.optional(),
   limit: z.coerce.number().int().min(1).max(50).default(20),
 });
 
 export const myBookingsQuerySchema = z.object({
   scope: z.enum(['UPCOMING', 'PAST']).default('UPCOMING'),
-  cursor: z.string().max(200).optional(),
+  cursor: myBookingsCursorSchema.optional(),
   limit: z.coerce.number().int().min(1).max(50).default(20),
 });

@@ -12,7 +12,7 @@ import {
   slugSchema,
   staffBookingInputSchema,
 } from '@turnok/shared';
-import { Router, type RequestHandler, type Response } from 'express';
+import { Router, type Request, type RequestHandler, type Response } from 'express';
 import { AppError } from '../../http/errors.ts';
 import { idParam } from '../../http/params.ts';
 import { byIp, rateLimit } from '../../http/rate-limit.ts';
@@ -25,7 +25,8 @@ const noStore: RequestHandler = (_req, res, next) => {
   next();
 };
 
-const tokenParam = (value: unknown) => String(value).slice(0, 100);
+/** Token del comprobante: va en una cabecera, nunca en la URL (que queda en los logs). */
+const bookingToken = (req: Request) => (req.get('X-Booking-Token') ?? '').slice(0, 100);
 
 function sendIcs(res: Response, ics: string) {
   res.set('Content-Type', 'text/calendar; charset=utf-8');
@@ -55,16 +56,16 @@ export function bookingRoutes({
     },
   );
 
-  router.use('/public/bookings', noStore);
-  router.get('/public/bookings/:token', async (req, res) => {
-    res.json(await bookings.getByToken(tokenParam(req.params.token)));
+  router.use('/public/booking', noStore);
+  router.get('/public/booking', async (req, res) => {
+    res.json(await bookings.getByToken(bookingToken(req)));
   });
-  router.post('/public/bookings/:token/cancel', async (req, res) => {
+  router.post('/public/booking/cancel', async (req, res) => {
     const { reason } = cancelInputSchema.parse(req.body ?? {});
-    res.json(await bookings.cancelByToken(tokenParam(req.params.token), reason));
+    res.json(await bookings.cancelByToken(bookingToken(req), reason));
   });
-  router.get('/public/bookings/:token/calendar.ics', async (req, res) => {
-    sendIcs(res, await bookings.icsByToken(tokenParam(req.params.token)));
+  router.get('/public/booking/calendar.ics', async (req, res) => {
+    sendIcs(res, await bookings.icsByToken(bookingToken(req)));
   });
 
   router.use(['/bookings', '/me/bookings'], noStore, requireAuth);

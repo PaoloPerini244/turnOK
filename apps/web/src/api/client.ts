@@ -53,6 +53,27 @@ export async function apiRequest<T = void>(
   return schema.parse(await res.json());
 }
 
+/** Baja un archivo de la API pasando cabeceras (un enlace común no puede mandarlas). */
+export async function downloadFile(
+  path: string,
+  filename: string,
+  headers: Record<string, string>,
+) {
+  let res: Response;
+  try {
+    res = await fetch(`/api/v1${path}`, { headers });
+  } catch {
+    throw new ApiError(0, 'NETWORK_ERROR', 'No hay conexión con el servidor. Probá de nuevo.');
+  }
+  if (!res.ok) throw new ApiError(res.status, 'INTERNAL_ERROR', 'No se pudo bajar el archivo.');
+  const url = URL.createObjectURL(await res.blob());
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = filename;
+  link.click();
+  URL.revokeObjectURL(url);
+}
+
 /** Errores por campo que manda la API (`VALIDATION_ERROR`), para mostrarlos en el formulario. */
 export function fieldErrorsOf(error: unknown): { name: string; errors: string[] }[] {
   if (!(error instanceof ApiError) || !Array.isArray(error.details)) return [];

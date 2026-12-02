@@ -110,11 +110,14 @@ export function useMyBookingActions() {
   };
 }
 
+/** El token del comprobante viaja en una cabecera, no en la URL de la API (ver 🔐 Seguridad). */
+export const bookingTokenHeader = (token: string) => ({ 'X-Booking-Token': token });
+
 export function useBookingByToken(token: string) {
   return useQuery({
     queryKey: ['booking-token', token],
     queryFn: () =>
-      apiRequest(`/public/bookings/${encodeURIComponent(token)}`, { schema: bookingSchema }),
+      apiRequest('/public/booking', { schema: bookingSchema, headers: bookingTokenHeader(token) }),
     enabled: token !== '',
     retry: false,
   });
@@ -124,10 +127,11 @@ export function useCancelByToken(token: string) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: () =>
-      apiRequest(`/public/bookings/${encodeURIComponent(token)}/cancel`, {
+      apiRequest('/public/booking/cancel', {
         method: 'POST',
         body: {},
         schema: bookingSchema,
+        headers: bookingTokenHeader(token),
       }),
     onSuccess: (booking) => queryClient.setQueryData(['booking-token', token], booking),
   });
