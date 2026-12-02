@@ -22,7 +22,9 @@ import {
   useResources,
   useServices,
 } from '../../api/businesses.ts';
+import { hasFutureBookings } from '../../api/client.ts';
 import { usePanel, useNotify } from './panel-context.ts';
+import { ReassignModal } from './reassign-modal.tsx';
 
 const weekdays = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
 const weekOrder = [1, 2, 3, 4, 5, 6, 0];
@@ -35,6 +37,7 @@ export function ResourcesSection() {
   const notify = useNotify();
   const [editing, setEditing] = useState<Resource | 'new' | null>(null);
   const [schedule, setSchedule] = useState<Resource | null>(null);
+  const [reassigning, setReassigning] = useState<Resource | null>(null);
   const [form] = Form.useForm<{ name: string; serviceIds: string[] }>();
 
   const activeServices = (services.data?.data ?? []).filter((s) => !s.archivedAt);
@@ -111,7 +114,8 @@ export function ResourcesSection() {
                         onConfirm={() =>
                           archiveResource.mutate(r.id, {
                             onSuccess: notify.ok('Recurso archivado'),
-                            onError: notify.fail,
+                            onError: (error) =>
+                              hasFutureBookings(error) ? setReassigning(r) : notify.fail(error),
                           })
                         }
                       >
@@ -126,6 +130,18 @@ export function ResourcesSection() {
           },
         ]}
       />
+      {reassigning && (
+        <ReassignModal
+          businessId={businessId}
+          fromResourceId={reassigning.id}
+          title={`Archivar ${reassigning.name}`}
+          onArchive={async () => {
+            await archiveResource.mutateAsync(reassigning.id);
+            notify.ok('Recurso archivado')();
+          }}
+          onClose={() => setReassigning(null)}
+        />
+      )}
       <Modal
         title={editing === 'new' ? 'Nuevo recurso' : 'Editar recurso'}
         open={editing !== null}

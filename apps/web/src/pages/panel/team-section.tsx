@@ -1,14 +1,16 @@
 import type { Invitation, InvitationInput, Member, MemberRole } from '@turnok/shared';
 import { Button, Card, Flex, Form, Input, Popconfirm, Select, Table, Tag, Typography } from 'antd';
 import dayjs from 'dayjs';
+import { useState } from 'react';
 import {
   useBusinessActions,
   useInvitations,
   useMembers,
   useResources,
 } from '../../api/businesses.ts';
-import { showFieldErrors } from '../../api/client.ts';
+import { hasFutureBookings, showFieldErrors } from '../../api/client.ts';
 import { usePanel, useNotify } from './panel-context.ts';
+import { ReassignModal } from './reassign-modal.tsx';
 
 const roleOptions: { value: MemberRole; label: string }[] = [
   { value: 'ADMIN', label: 'Administrador' },
@@ -24,6 +26,7 @@ export function TeamSection() {
   const { invite, revokeInvitation, updateMember, archiveMember } = useBusinessActions(businessId);
   const notify = useNotify();
   const [form] = Form.useForm<InvitationInput>();
+  const [reassigning, setReassigning] = useState<Member | null>(null);
 
   const resourceOptions = [
     { value: '', label: 'Sin recurso' },
@@ -103,7 +106,10 @@ export function TeamSection() {
                 onConfirm={() =>
                   archiveMember.mutate(m.userId, {
                     onSuccess: notify.ok('Persona quitada'),
-                    onError: notify.fail,
+                    onError: (error) =>
+                      hasFutureBookings(error) && m.resourceId
+                        ? setReassigning(m)
+                        : notify.fail(error),
                   })
                 }
               >
@@ -173,6 +179,18 @@ export function TeamSection() {
           ]}
         />
       </Card>
+      {reassigning?.resourceId && (
+        <ReassignModal
+          businessId={businessId}
+          fromResourceId={reassigning.resourceId}
+          title={`Quitar a ${reassigning.name}`}
+          onArchive={async () => {
+            await archiveMember.mutateAsync(reassigning.userId);
+            notify.ok('Persona quitada')();
+          }}
+          onClose={() => setReassigning(null)}
+        />
+      )}
     </Flex>
   );
 }

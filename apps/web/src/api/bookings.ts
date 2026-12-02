@@ -21,6 +21,7 @@ const agendaSchema = z.object({
   date: z.string(),
   serverTime: z.string(),
 });
+const reassignResultSchema = z.object({ moved: z.number(), failed: z.array(agendaBookingSchema) });
 
 export function usePublicBusiness(slug: string) {
   return useQuery({
@@ -191,6 +192,25 @@ export function useAgendaActions(businessId: string) {
     create: useMutation({
       mutationFn: (input: StaffBookingInput) =>
         apiRequest(base, { method: 'POST', body: input, schema: agendaBookingSchema }),
+      onSuccess: refresh,
+    }),
+    reschedule: useMutation({
+      mutationFn: ({ id, input }: { id: string; input: RescheduleInput }) =>
+        apiRequest(`${base}/${id}/reschedule`, {
+          method: 'POST',
+          body: input,
+          schema: agendaBookingSchema,
+        }),
+      onSuccess: refresh,
+    }),
+    /** Pasa los turnos futuros de un recurso a otro; devuelve los que no se pudieron mover. */
+    reassign: useMutation({
+      mutationFn: (input: { fromResourceId: string; toResourceId: string }) =>
+        apiRequest(`${base}/reassign`, {
+          method: 'POST',
+          body: input,
+          schema: reassignResultSchema,
+        }),
       onSuccess: refresh,
     }),
   };

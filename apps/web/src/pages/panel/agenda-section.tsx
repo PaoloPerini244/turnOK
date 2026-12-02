@@ -20,7 +20,7 @@ import { useState } from 'react';
 import { useAgenda, useAgendaActions } from '../../api/bookings.ts';
 import { useBusiness, useResources, useServices } from '../../api/businesses.ts';
 import { showFieldErrors } from '../../api/client.ts';
-import { statusOf, timeOf, todayIn } from '../booking/format.ts';
+import { dateOf, statusOf, timeOf, todayIn, whenLabel } from '../booking/format.ts';
 import { SlotPicker } from '../booking/slot-picker.tsx';
 import { usePanel } from './panel-context.ts';
 
@@ -34,6 +34,7 @@ export function AgendaSection() {
   const [resourceId, setResourceId] = useState<string | undefined>(ownResource ?? undefined);
   const agenda = useAgenda(businessId, date, resourceId);
   const [creating, setCreating] = useState(false);
+  const [rescheduling, setRescheduling] = useState<AgendaBooking | null>(null);
 
   const active = (resources.data?.data ?? []).filter((r) => !r.archivedAt);
   const bookings = agenda.data?.data ?? [];
@@ -81,7 +82,12 @@ export function AgendaSection() {
         <Empty description="No hay turnos este día." />
       ) : (
         bookings.map((booking) => (
-          <AgendaCard key={booking.id} businessId={businessId} booking={booking} />
+          <AgendaCard
+            key={booking.id}
+            businessId={businessId}
+            booking={booking}
+            onReschedule={() => setRescheduling(booking)}
+          />
         ))
       )}
 
@@ -94,11 +100,28 @@ export function AgendaSection() {
           onClose={() => setCreating(false)}
         />
       )}
+      {rescheduling && business.data && (
+        <RescheduleModal
+          businessId={businessId}
+          slug={business.data.business.slug}
+          today={todayIn(timezone)}
+          booking={rescheduling}
+          onClose={() => setRescheduling(null)}
+        />
+      )}
     </Flex>
   );
 }
 
-function AgendaCard({ businessId, booking }: { businessId: string; booking: AgendaBooking }) {
+function AgendaCard({
+  businessId,
+  booking,
+  onReschedule,
+}: {
+  businessId: string;
+  booking: AgendaBooking;
+  onReschedule: () => void;
+}) {
   const { message } = App.useApp();
   const actions = useAgendaActions(businessId);
   const status = statusOf(booking);
@@ -153,6 +176,11 @@ function AgendaCard({ businessId, booking }: { businessId: string; booking: Agen
           {(booking.status === 'CONFIRMED' || booking.status === 'COMPLETED') && ended && (
             <Button size="small" onClick={() => run(actions.noShow, 'Marcado como «no vino»')}>
               No vino
+            </Button>
+          )}
+          {(booking.status === 'CONFIRMED' || booking.status === 'PENDING_PAYMENT') && !started && (
+            <Button size="small" onClick={onReschedule}>
+              Reprogramar
             </Button>
           )}
           {(booking.status === 'CONFIRMED' || booking.status === 'PENDING_PAYMENT') && (
@@ -289,6 +317,78 @@ function CreateBookingModal({
           </Form.Item>
         </Form>
       </Flex>
+    </Modal>
+  );
+}
+
+/** Mueve el turno a otro horario; si el recurso actual no está libre, toma el primero que sí. */
+function RescheduleModal({
+  businessId,
+  slug,
+  today,
+  booking,
+  onClose,
+}: {
+  businessId: string;
+  slug: string;
+  today: string;
+  booking: AgendaBooking;
+  onClose: () => void;
+}) {
+  const { message } = App.useApp();
+  const { reschedule } = useAgendaActions(businessId);
+  const [date, setDate] = useState(dateOf(booking.startsAt));
+  const [slot, setSlot] = useState<Slot | null>(null);
+
+  const save = () => {
+    if (!slot) return;
+    reschedule.mutate(
+      {
+        id: booking.id,
+        input: {
+          startsAt: slot.startsAt,
+          resourceId: slot.resourceIds.includes(booking.resourceId)
+            ? booking.resourceId
+            : (slot.resourceIds[0] ?? booking.resourceId),
+          version: booking.version,
+        },
+      },
+      {
+        onSuccess: () => {
+          void message.success('Turno reprogramado. Le avisamos al cliente por mail.');
+          onClose();
+        },
+        onError: (error) => void message.error(error.message),
+      },
+    );
+  };
+
+  return (
+    <Modal
+      open
+      title={`Reprogramar el turno de ${booking.customer.name}`}
+      onCancel={onClose}
+      onOk={save}
+      okText="Guardar"
+      cancelText="Volver"
+      okButtonProps={{ disabled: !slot, loading: reschedule.isPending }}
+      destroyOnHidden
+    >
+      <Typography.Paragraph type="secondary">
+        {booking.serviceName} con {booking.resourceName} · ahora: {whenLabel(booking.startsAt)}
+      </Typography.Paragraph>
+      <SlotPicker
+        slug={slug}
+        serviceId={booking.serviceId}
+        date={date < today ? today : date}
+        minDate={today}
+        onDateChange={(next) => {
+          setDate(next);
+          setSlot(null);
+        }}
+        selected={slot?.startsAt}
+        onSelect={setSlot}
+      />
     </Modal>
   );
 }
