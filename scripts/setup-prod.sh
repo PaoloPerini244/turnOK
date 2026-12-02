@@ -15,12 +15,12 @@ APP_URL=https://turnok.pages.dev
 NEON_PROJECT_ID=hidden-mud-46917444
 CLOUDFLARE_ACCOUNT_ID=222a4696e49c94ba3f41e7db6a639396
 REPO=PaoloPerini244/turnOK
-ENV_FILE=.env.production.local
+ENV_FILE="$PWD/.env.production.local"
 WRANGLER="$PWD/apps/cron-worker/node_modules/.bin/wrangler"
 
 umask 077
 neon_url() {
-  npx --yes neonctl@2 connection-string main --project-id "$NEON_PROJECT_ID" --ssl verify-full "$@"
+  npx --yes neonctl@2 connection-string main --project-id "$NEON_PROJECT_ID" --role-name neondb_owner --ssl verify-full "$@"
 }
 
 if [ ! -f "$ENV_FILE" ]; then
