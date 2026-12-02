@@ -39,8 +39,9 @@ export function VerifyEmailPage() {
           title="No pudimos confirmar tu mail"
           subTitle={verify.error?.message ?? 'Falta el enlace. Abrí el que te mandamos por mail.'}
           extra={
-            <Link to="/cuenta">
-              <Button>Pedir otro desde mi cuenta</Button>
+            // Registrarse otra vez con el mismo mail manda un enlace nuevo (sin sesión no hay «Mi cuenta»).
+            <Link to="/registro">
+              <Button>Pedir otro enlace</Button>
             </Link>
           }
         />
