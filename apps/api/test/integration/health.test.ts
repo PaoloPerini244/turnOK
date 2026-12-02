@@ -7,6 +7,7 @@ import { checkDatabase, createDatabase } from '../../src/db/database.ts';
 import { migrateToLatest } from '../../src/db/migrator.ts';
 import type { AccountsService } from '../../src/modules/accounts/service.ts';
 import type { AvailabilityService } from '../../src/modules/availability/service.ts';
+import type { BookingsService } from '../../src/modules/bookings/service.ts';
 import type { BusinessesService } from '../../src/modules/businesses/service.ts';
 import type { CatalogService } from '../../src/modules/catalog/service.ts';
 
@@ -43,6 +44,7 @@ describe('base de datos', () => {
       businesses: {} as BusinessesService,
       catalog: {} as CatalogService,
       availability: {} as AvailabilityService,
+      bookings: {} as BookingsService,
       appUrl: 'http://localhost:5180',
       logger: pino({ level: 'silent' }),
       checkDatabase: () => checkDatabase(db),

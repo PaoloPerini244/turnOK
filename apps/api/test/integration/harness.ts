@@ -6,6 +6,7 @@ import type { Database } from '../../src/db/schema.ts';
 import { defaultAuthLimits, type AuthLimits } from '../../src/modules/accounts/routes.ts';
 import { createAccountsService } from '../../src/modules/accounts/service.ts';
 import { createAvailabilityService } from '../../src/modules/availability/service.ts';
+import { createBookingsService } from '../../src/modules/bookings/service.ts';
 import { createBusinessesService } from '../../src/modules/businesses/service.ts';
 import { createCatalogService } from '../../src/modules/catalog/service.ts';
 import type { FileStorage } from '../../src/modules/files/storage.ts';
@@ -28,6 +29,7 @@ export function buildTestApp(deps: {
   storage?: FileStorage;
   authLimits?: AuthLimits;
   isPasswordPwned?: (password: string) => Promise<boolean>;
+  now?: () => Date;
 }) {
   const { db, queue, mails } = deps;
   const common = { db, queue, mailSender: mails, logger, appUrl, tokenSecret: 'x'.repeat(32) };
@@ -36,12 +38,14 @@ export function buildTestApp(deps: {
     isPasswordPwned: deps.isPasswordPwned ?? (() => Promise.resolve(false)),
   });
   const businesses = createBusinessesService({ ...common, storage: deps.storage });
+  const bookings = createBookingsService({ ...common, ...(deps.now && { now: deps.now }) });
   const app = createApp({
     logger,
     accounts,
     businesses,
     catalog: createCatalogService({ db }),
     availability: createAvailabilityService({ db }),
+    bookings,
     appUrl,
     authLimits: deps.authLimits ?? relaxedLimits,
     checkDatabase: () => checkDatabase(db),
@@ -50,6 +54,11 @@ export function buildTestApp(deps: {
     app,
     accounts,
     businesses,
-    jobHandlers: { ...accounts.jobHandlers, ...businesses.jobHandlers },
+    bookings,
+    jobHandlers: {
+      ...accounts.jobHandlers,
+      ...businesses.jobHandlers,
+      ...bookings.jobHandlers,
+    },
   };
 }

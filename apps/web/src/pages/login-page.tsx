@@ -3,12 +3,7 @@ import { Alert, Button, Form, Input } from 'antd';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { useLogin } from '../api/accounts.ts';
 import { AuthCard } from '../components/auth-card.tsx';
-import { zodRule } from '../forms.ts';
-
-/** Solo rutas internas (evita redirigir a otro sitio con `?next=`). */
-function safeNext(next: string | null) {
-  return next?.startsWith('/') && !next.startsWith('//') ? next : '/cuenta';
-}
+import { safeNext, zodRule } from '../forms.ts';
 
 export function LoginPage() {
   const login = useLogin();
@@ -24,7 +19,7 @@ export function LoginPage() {
       title="Entrar"
       footer={
         <>
-          ¿No tenés cuenta? <Link to="/registro">Creá una</Link>
+          ¿No tenés cuenta? <Link to={`/registro${location.search}`}>Creá una</Link>
         </>
       }
     >

@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { createApp } from './app.ts';
 import type { AccountsService } from './modules/accounts/service.ts';
 import type { AvailabilityService } from './modules/availability/service.ts';
+import type { BookingsService } from './modules/bookings/service.ts';
 import type { BusinessesService } from './modules/businesses/service.ts';
 import type { CatalogService } from './modules/catalog/service.ts';
 
@@ -13,6 +14,7 @@ const noAccounts = {
   businesses: {} as BusinessesService,
   catalog: {} as CatalogService,
   availability: {} as AvailabilityService,
+  bookings: {} as BookingsService,
   appUrl: 'http://localhost:5180',
 };
 

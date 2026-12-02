@@ -12,3 +12,8 @@ export function zodRule(schema: z.ZodType): FormRule {
     },
   };
 }
+
+/** Solo rutas internas (evita redirigir a otro sitio con `?next=`). */
+export function safeNext(next: string | null) {
+  return next?.startsWith('/') && !next.startsWith('//') ? next : '/cuenta';
+}

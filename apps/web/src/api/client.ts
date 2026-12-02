@@ -21,17 +21,21 @@ interface RequestOptions<T> {
   method?: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE';
   body?: unknown;
   schema?: z.ZodType<T>;
+  headers?: Record<string, string>;
 }
 
 export async function apiRequest<T = void>(
   path: string,
-  { method = 'GET', body, schema }: RequestOptions<T> = {},
+  { method = 'GET', body, schema, headers }: RequestOptions<T> = {},
 ): Promise<T> {
   let res: Response;
   try {
     res = await fetch(`/api/v1${path}`, {
       method,
-      headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
+      headers: {
+        ...(body !== undefined && { 'Content-Type': 'application/json' }),
+        ...headers,
+      },
       body: body === undefined ? undefined : JSON.stringify(body),
     });
   } catch {

@@ -191,6 +191,56 @@ export interface CustomFieldsTable {
   updated_at: DefaultTimestamp;
 }
 
+export interface BusinessCustomersTable {
+  id: Generated<string>;
+  business_id: string;
+  user_id: string | null;
+  name: string;
+  email: string | null;
+  phone: string | null;
+  notes: string | null;
+  blocked_at: Timestamp | null;
+  no_show_count: Generated<number>;
+  created_at: DefaultTimestamp;
+  updated_at: DefaultTimestamp;
+}
+
+export type BookingStatus =
+  'pending_payment' | 'confirmed' | 'completed' | 'no_show' | 'cancelled' | 'expired';
+export type BookingSource = 'online' | 'staff';
+export type CancelledBy = 'customer' | 'business';
+
+export interface BookingsTable {
+  id: Generated<string>;
+  business_id: string;
+  business_customer_id: string;
+  customer_user_id: string | null;
+  service_id: string;
+  resource_id: string;
+  starts_at: Timestamp;
+  ends_at: Timestamp;
+  /** `tstzrange`: se escribe con `tstzrange(...)` y no se lee desde la API. */
+  blocked_range: ColumnType<string, string, string>;
+  status: BookingStatus;
+  source: BookingSource;
+  service_name: string;
+  duration_minutes: number;
+  /** bigint: pg lo devuelve como texto. */
+  price_cents: ColumnType<string, number, number>;
+  amount_due_cents: ColumnType<string, number | undefined, number>;
+  payment_due_at: Timestamp | null;
+  custom_answers: ColumnType<Record<string, string | number>, string | undefined, string>;
+  internal_notes: string | null;
+  access_token_hash: string | null;
+  idempotency_key: string | null;
+  cancelled_by: CancelledBy | null;
+  cancelled_late: Generated<boolean>;
+  cancel_reason: string | null;
+  version: Generated<number>;
+  created_at: DefaultTimestamp;
+  updated_at: DefaultTimestamp;
+}
+
 export interface Database {
   users: UsersTable;
   sessions: SessionsTable;
@@ -207,4 +257,6 @@ export interface Database {
   availability_rules: AvailabilityRulesTable;
   time_off: TimeOffTable;
   custom_fields: CustomFieldsTable;
+  business_customers: BusinessCustomersTable;
+  bookings: BookingsTable;
 }

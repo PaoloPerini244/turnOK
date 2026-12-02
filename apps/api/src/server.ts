@@ -5,6 +5,7 @@ import { createLogger } from './logger.ts';
 import { createPwnedCheck } from './modules/accounts/passwords.ts';
 import { createAccountsService } from './modules/accounts/service.ts';
 import { createAvailabilityService } from './modules/availability/service.ts';
+import { createBookingsService } from './modules/bookings/service.ts';
 import { createBusinessesService } from './modules/businesses/service.ts';
 import { createCatalogService } from './modules/catalog/service.ts';
 import { createR2Storage } from './modules/files/storage.ts';
@@ -63,10 +64,19 @@ const businesses = createBusinessesService({
 });
 const catalog = createCatalogService({ db });
 const availability = createAvailabilityService({ db });
+const bookings = createBookingsService({
+  db,
+  queue,
+  mailSender,
+  logger,
+  appUrl: config.APP_URL,
+  tokenSecret: config.SESSION_SECRET,
+});
 
 for (const [name, handler] of Object.entries({
   ...accounts.jobHandlers,
   ...businesses.jobHandlers,
+  ...bookings.jobHandlers,
 })) {
   await queue.register(name, handler);
 }
@@ -79,6 +89,7 @@ const app = createApp({
   businesses,
   catalog,
   availability,
+  bookings,
   appUrl: config.APP_URL,
   checkDatabase: () => checkDatabase(db),
   publicFilesUrl: config.R2_PUBLIC_BASE_URL,

@@ -1,12 +1,17 @@
 import { createBrowserRouter } from 'react-router';
 import { AcceptInvitationPage } from './pages/accept-invitation-page.tsx';
 import { AccountPage } from './pages/account-page.tsx';
+import { BookingTokenPage } from './pages/booking/booking-token-page.tsx';
+import { MyBookingsPage } from './pages/booking/my-bookings-page.tsx';
+import { PublicBusinessPage } from './pages/booking/public-business-page.tsx';
 import { ForgotPasswordPage } from './pages/forgot-password-page.tsx';
 import { HomePage } from './pages/home-page.tsx';
 import { LoginPage } from './pages/login-page.tsx';
 import { NewBusinessPage } from './pages/new-business-page.tsx';
 import { NotFoundPage } from './pages/not-found-page.tsx';
+import { AgendaSection } from './pages/panel/agenda-section.tsx';
 import { BusinessSection } from './pages/panel/business-section.tsx';
+import { CustomersSection } from './pages/panel/customers-section.tsx';
 import { CustomFieldsSection } from './pages/panel/custom-fields-section.tsx';
 import { PanelPage } from './pages/panel/panel-page.tsx';
 import { ResourcesSection } from './pages/panel/resources-section.tsx';
@@ -29,11 +34,15 @@ export const router = createBrowserRouter([
   { path: '/cuenta', element: <AccountPage /> },
   { path: '/negocios/nuevo', element: <NewBusinessPage /> },
   { path: '/invitacion', element: <AcceptInvitationPage /> },
+  { path: '/mis-turnos', element: <MyBookingsPage /> },
+  { path: '/turnos/ver', element: <BookingTokenPage /> },
   {
     path: '/panel/:businessId',
     element: <PanelPage />,
     children: [
       { index: true, element: <BusinessSection /> },
+      { path: 'agenda', element: <AgendaSection /> },
+      { path: 'clientes', element: <CustomersSection /> },
       { path: 'reglas', element: <SettingsSection /> },
       { path: 'servicios', element: <ServicesSection /> },
       { path: 'recursos', element: <ResourcesSection /> },
@@ -42,5 +51,7 @@ export const router = createBrowserRouter([
       { path: 'equipo', element: <TeamSection /> },
     ],
   },
+  // Página pública del negocio: los slugs no pueden ser rutas propias (`reservedSlugs`).
+  { path: '/:slug', element: <PublicBusinessPage /> },
   { path: '*', element: <NotFoundPage /> },
 ]);

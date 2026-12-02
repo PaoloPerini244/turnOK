@@ -9,6 +9,8 @@ import { byIp, rateLimit } from './http/rate-limit.ts';
 import { accountRoutes, createRequireAuth, type AuthLimits } from './modules/accounts/routes.ts';
 import type { AccountsService } from './modules/accounts/service.ts';
 import type { AvailabilityService } from './modules/availability/service.ts';
+import { bookingRoutes } from './modules/bookings/routes.ts';
+import type { BookingsService } from './modules/bookings/service.ts';
 import { businessRoutes } from './modules/businesses/routes.ts';
 import type { BusinessesService } from './modules/businesses/service.ts';
 import type { CatalogService } from './modules/catalog/service.ts';
@@ -20,6 +22,7 @@ export interface AppDeps extends HealthDeps {
   businesses: BusinessesService;
   catalog: CatalogService;
   availability: AvailabilityService;
+  bookings: BookingsService;
   /** URL pública del front: origen permitido y base de los enlaces de los mails. */
   appUrl: string;
   /** Solo para los tests: límites de intentos distintos de los de 🔗 API. */
@@ -37,6 +40,7 @@ export function createApp({
   businesses,
   catalog,
   availability,
+  bookings,
   appUrl,
   authLimits,
   ...deps
@@ -88,7 +92,8 @@ export function createApp({
       membershipsOf: (userId) => businesses.membershipsOf(userId),
     }),
   );
-  api.use(businessRoutes({ businesses, catalog, availability, requireAuth }));
+  api.use(bookingRoutes({ bookings, requireAuth }));
+  api.use(businessRoutes({ businesses, catalog, availability, bookings, requireAuth }));
   app.use('/api/v1', api);
 
   app.use(notFoundHandler);
