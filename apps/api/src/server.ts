@@ -31,6 +31,8 @@ const accounts = createAccountsService({
   logger,
   appUrl: config.APP_URL,
   tokenSecret: config.SESSION_SECRET,
+  // En producción MFA_KEY es obligatoria (config.ts): rotar SESSION_SECRET no borra los segundos factores.
+  mfaKey: config.MFA_KEY ?? config.SESSION_SECRET,
   isPasswordPwned: createPwnedCheck(logger),
 });
 // El almacenamiento (S3) es opcional en desarrollo: sin él, las subidas responden 503 (ver config.ts).

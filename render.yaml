@@ -35,6 +35,9 @@ services:
         sync: false
       - key: PROXY_SECRET
         sync: false
+      # Cifra los segundos factores: si se pierde, nadie puede entrar con su código (guardala aparte).
+      - key: MFA_KEY
+        sync: false
       - key: SMTP_USER
         sync: false
       - key: SMTP_PASS

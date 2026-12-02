@@ -4,6 +4,8 @@ export const errorCodes = [
   'VALIDATION_ERROR',
   'BAD_REQUEST',
   'UNAUTHENTICATED',
+  // Un administrador sin segundo factor: tiene que activarlo antes de usar el panel.
+  'MFA_REQUIRED',
   'FORBIDDEN',
   'NOT_FOUND',
   'CONFLICT',

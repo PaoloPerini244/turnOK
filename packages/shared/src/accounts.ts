@@ -58,6 +58,48 @@ export const updateMeInputSchema = z
   .partial();
 export type UpdateMeInput = z.input<typeof updateMeInputSchema>;
 
+/** Código de 6 dígitos de la app autenticadora. */
+export const totpCodeSchema = z
+  .string()
+  .trim()
+  .regex(/^\d{6}$/, 'Ingresá los 6 dígitos de tu app');
+
+/** Segundo paso del login: el código de la app o un código de recuperación (`XXXXX-XXXXX`). */
+export const loginMfaInputSchema = z.object({
+  code: z.string().trim().min(6, 'Ingresá el código').max(20, 'El código es demasiado largo'),
+});
+export type LoginMfaInput = z.input<typeof loginMfaInputSchema>;
+
+/** Respuesta del login cuando la cuenta tiene segundo factor: falta el código. */
+export const mfaChallengeSchema = z.object({ mfaRequired: z.literal(true) });
+
+/** Activar el segundo factor pide la contraseña (si no, una sesión robada lo usaría para dejar afuera al dueño). */
+export const mfaSetupInputSchema = z.object({ password: z.string().min(1).max(200) });
+export type MfaSetupInput = z.input<typeof mfaSetupInputSchema>;
+
+export const mfaSetupSchema = z.object({ secret: z.string(), uri: z.string() });
+export type MfaSetup = z.infer<typeof mfaSetupSchema>;
+
+export const mfaCodeInputSchema = z.object({ code: totpCodeSchema });
+export type MfaCodeInput = z.input<typeof mfaCodeInputSchema>;
+
+export const mfaDisableInputSchema = z.object({
+  password: z.string().min(1).max(200),
+  code: totpCodeSchema,
+});
+export type MfaDisableInput = z.input<typeof mfaDisableInputSchema>;
+
+/** Códigos de recuperación: se muestran una sola vez. */
+export const recoveryCodesSchema = z.object({ recoveryCodes: z.array(z.string()) });
+
+export const mfaStatusSchema = z.object({
+  enabled: z.boolean(),
+  /** Administra un negocio: no lo puede desactivar. */
+  required: z.boolean(),
+  recoveryCodesLeft: z.number().int(),
+});
+export type MfaStatus = z.infer<typeof mfaStatusSchema>;
+
 /** Borrar la cuenta pide la contraseña de nuevo. */
 export const deleteMeInputSchema = z.object({ password: z.string().min(1).max(200) });
 export type DeleteMeInput = z.input<typeof deleteMeInputSchema>;
@@ -68,6 +110,7 @@ export const userSchema = z.object({
   name: z.string(),
   phone: z.string().nullable(),
   emailVerified: z.boolean(),
+  mfaEnabled: z.boolean(),
 });
 export type User = z.infer<typeof userSchema>;
 

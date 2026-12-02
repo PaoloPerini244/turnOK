@@ -22,7 +22,14 @@ describe.each<ThemeMode>(['light', 'dark'])('buildTheme(%s)', (mode) => {
 
   it('el texto llega a AA sobre la superficie y la barra lateral', () => {
     for (const bg of [t.colorBgContainer, sidebar]) {
-      for (const fg of [t.colorText, t.colorTextSecondary, t.colorPrimary, t.colorLink]) {
+      for (const fg of [
+        t.colorText,
+        t.colorTextSecondary,
+        t.colorPrimary,
+        t.colorLink,
+        t.colorLinkHover,
+        t.colorLinkActive,
+      ]) {
         expect(contrast(fg, bg), `${fg} sobre ${bg}`).toBeGreaterThanOrEqual(4.5);
       }
     }

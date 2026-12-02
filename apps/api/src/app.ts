@@ -43,6 +43,8 @@ export interface AppDeps extends HealthDeps {
   limitStore?: LimitStore;
   /** Solo para los tests: límites de intentos distintos de los de 🔗 API. */
   authLimits?: AuthLimits;
+  /** Solo para los tests de integración: ver `BusinessRoutesDeps.requireAdminMfa`. */
+  requireAdminMfa?: boolean;
   /** Dominio público del almacenamiento para las imágenes (CSP `img-src`). */
   publicFilesUrl?: string | undefined;
   /** Secreto de la Pages Function: si está, la API solo atiende a través del proxy (D44). */
@@ -67,6 +69,7 @@ export function createApp({
   drainQueue,
   appUrl,
   authLimits,
+  requireAdminMfa,
   proxySecret,
   ...deps
 }: AppDeps): Express {
@@ -143,7 +146,17 @@ export function createApp({
   );
   api.use(receiptRoutes({ payments, requireAuth }));
   api.use(bookingRoutes({ bookings, requireAuth }));
-  api.use(businessRoutes({ businesses, catalog, availability, bookings, payments, requireAuth }));
+  api.use(
+    businessRoutes({
+      businesses,
+      catalog,
+      availability,
+      bookings,
+      payments,
+      requireAuth,
+      requireAdminMfa,
+    }),
+  );
   app.use('/api/v1', api);
 
   app.use(notFoundHandler);

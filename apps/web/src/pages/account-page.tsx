@@ -24,6 +24,7 @@ import { Link, Navigate } from 'react-router';
 import { useDeleteAccount, useMe, useResendVerification, useUpdateMe } from '../api/accounts.ts';
 import { ApiError, showFieldErrors } from '../api/client.ts';
 import { PersonShell } from '../components/app-shell.tsx';
+import { MfaCard } from '../components/mfa-card.tsx';
 import { zodRule } from '../forms.ts';
 import { useState } from 'react';
 
@@ -146,7 +147,10 @@ function Account({ user, businesses }: { user: User; businesses: Membership[] })
             </Flex>
           </Col>
           <Col xs={24} lg={10}>
-            <PrivacyCard />
+            <Flex vertical gap="middle">
+              <MfaCard />
+              <PrivacyCard />
+            </Flex>
           </Col>
         </Row>
       </Flex>
