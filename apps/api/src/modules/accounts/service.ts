@@ -166,7 +166,11 @@ export function createAccountsService(deps: AccountsDeps) {
       const row = await repo.findUserByEmail(db, input.email);
       dummyHash ??= hashPassword('contraseña-de-relleno-para-igualar-tiempos');
       const ok = await verifyPassword(row?.password_hash ?? (await dummyHash), input.password);
-      if (!row || !ok) throw new AppError(401, 'UNAUTHENTICATED', 'Mail o contraseña incorrectos');
+      if (!row || !ok) {
+        // Sin el mail (dato personal): la IP alcanza para ver intentos repetidos en los logs.
+        logger.warn({ event: 'login_failed', ip: meta.ip }, 'inicio de sesión fallido');
+        throw new AppError(401, 'UNAUTHENTICATED', 'Mail o contraseña incorrectos');
+      }
       // Siempre un token nuevo al entrar (contra fijación de sesión).
       const token = await startSession(db, row.id, meta);
       return { user: toUser(row), token };

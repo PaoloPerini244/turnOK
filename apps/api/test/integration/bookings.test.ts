@@ -302,5 +302,17 @@ describe('después de reservar', () => {
     // Otro cliente tampoco ve el turno ajeno.
     const stranger = await person();
     await stranger.agent.get(`/api/v1/me/bookings/${id}`).expect(404);
+
+    // Cancelar desde el negocio queda auditado; bloquear a un cliente, también.
+    const own = mine.owner.agent;
+    await own.post(`${mine.base}/bookings/${id}/cancel`).send({ reason: 'Feriado' }).expect(200);
+    const customers = await own.get(`${mine.base}/customers`).expect(200);
+    const customerId = customers.body.data[0].id as string;
+    await own.post(`${mine.base}/customers/${customerId}/block`).expect(204);
+    const log = await own.get(`${mine.base}/audit-log`).expect(200);
+    expect(log.body.data).toMatchObject([
+      { action: 'customer.blocked', entityId: customerId },
+      { action: 'booking.cancelled', entityId: id, data: { reason: 'Feriado' } },
+    ]);
   });
 });

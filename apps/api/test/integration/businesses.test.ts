@@ -342,6 +342,55 @@ describe('miembros e invitaciones', () => {
     await owner.agent.post(`${base}/members/${employeeId}/archive`).expect(204);
     await employee.agent.get(`${base}/services`).expect(404);
   });
+
+  it('audita invitaciones, miembros y cambios de cobro', async () => {
+    const owner = await businessOwner();
+    const { agent, base } = owner;
+    const chair = await agent.post(`${base}/resources`).send({ name: 'Silla 2' }).expect(201);
+    const email = newEmail();
+    const revoked = await agent
+      .post(`${base}/invitations`)
+      .send({ email: newEmail(), role: 'STAFF', resourceId: chair.body.id })
+      .expect(201);
+    await agent.delete(`${base}/invitations/${revoked.body.id}`).expect(204);
+    await agent
+      .post(`${base}/invitations`)
+      .send({ email, role: 'STAFF', resourceId: chair.body.id })
+      .expect(201);
+    const token = await tokenSentTo(email, '/invitacion');
+    const employee = await person({ email });
+    await employee.agent.post(`/api/v1/invitations/${token}/accept`).expect(200);
+    const employeeId = (await employee.agent.get('/api/v1/me')).body.user.id as string;
+    await agent.patch(`${base}/members/${employeeId}`).send({ role: 'ADMIN' }).expect(204);
+    await agent.post(`${base}/members/${employeeId}/archive`).expect(204);
+    await agent
+      .patch(`${base}/settings`)
+      .send({
+        paymentMode: 'FULL',
+        transferAlias: 'turnok.alias',
+        transferHolder: 'Ana Pérez',
+      })
+      .expect(200);
+    // Lo que no es de cobro no se audita.
+    await agent.patch(`${base}/settings`).send({ maxAdvanceDays: 30 }).expect(200);
+
+    const log = await agent.get(`${base}/audit-log`).expect(200);
+    const entries = log.body.data as { action: string; data: Record<string, unknown> }[];
+    expect(entries.map((e) => e.action)).toEqual([
+      'settings.payment_updated',
+      'member.archived',
+      'member.updated',
+      'invitation.accepted',
+      'invitation.created',
+      'invitation.revoked',
+      'invitation.created',
+    ]);
+    expect(entries[0]?.data.changes).toMatchObject({
+      paymentMode: { from: 'NONE', to: 'FULL' },
+      transferAlias: { from: null, to: 'turnok.alias' },
+    });
+    expect(entries[2]?.data.changes).toEqual({ role: { from: 'STAFF', to: 'ADMIN' } });
+  });
 });
 
 describe('aislamiento entre negocios', () => {
