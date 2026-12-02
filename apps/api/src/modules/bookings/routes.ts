@@ -1,0 +1,168 @@
+import {
+  agendaQuerySchema,
+  availabilityQuerySchema,
+  bookingNotesInputSchema,
+  cancelInputSchema,
+  createBookingInputSchema,
+  customersQuerySchema,
+  customerUpdateSchema,
+  myBookingsQuerySchema,
+  reassignInputSchema,
+  rescheduleInputSchema,
+  slugSchema,
+  staffBookingInputSchema,
+} from '@turnok/shared';
+import { Router, type RequestHandler, type Response } from 'express';
+import { AppError } from '../../http/errors.ts';
+import { idParam } from '../../http/params.ts';
+import { byIp, rateLimit } from '../../http/rate-limit.ts';
+import { authOf } from '../accounts/routes.ts';
+import { memberOf } from '../businesses/policies.ts';
+import type { BookingsService } from './service.ts';
+
+const noStore: RequestHandler = (_req, res, next) => {
+  res.set('Cache-Control', 'private, no-store');
+  next();
+};
+
+const tokenParam = (value: unknown) => String(value).slice(0, 100);
+
+function sendIcs(res: Response, ics: string) {
+  res.set('Content-Type', 'text/calendar; charset=utf-8');
+  res.set('Content-Disposition', 'attachment; filename="turno.ics"');
+  res.send(ics);
+}
+
+/** Página pública, enlace del mail y lo del cliente (`/bookings`, `/me/bookings`). */
+export function bookingRoutes({
+  bookings,
+  requireAuth,
+}: {
+  bookings: BookingsService;
+  requireAuth: RequestHandler;
+}): Router {
+  const router = Router();
+
+  router.get(
+    '/public/businesses/:slug/availability',
+    noStore,
+    rateLimit({ limit: 60, windowMs: 60_000 }, byIp),
+    async (req, res) => {
+      const slug = slugSchema.safeParse(req.params.slug);
+      if (!slug.success) throw new AppError(404, 'NOT_FOUND', 'No encontrado');
+      const query = availabilityQuerySchema.parse(req.query);
+      res.json(await bookings.availability(slug.data, query));
+    },
+  );
+
+  router.use('/public/bookings', noStore);
+  router.get('/public/bookings/:token', async (req, res) => {
+    res.json(await bookings.getByToken(tokenParam(req.params.token)));
+  });
+  router.post('/public/bookings/:token/cancel', async (req, res) => {
+    const { reason } = cancelInputSchema.parse(req.body ?? {});
+    res.json(await bookings.cancelByToken(tokenParam(req.params.token), reason));
+  });
+  router.get('/public/bookings/:token/calendar.ics', async (req, res) => {
+    sendIcs(res, await bookings.icsByToken(tokenParam(req.params.token)));
+  });
+
+  router.use(['/bookings', '/me/bookings'], noStore, requireAuth);
+
+  router.post(
+    '/bookings',
+    rateLimit({ limit: 10, windowMs: 60_000 }, (_req, res) => authOf(res).user.id),
+    async (req, res) => {
+      const key = req.get('Idempotency-Key');
+      if (!key || key.length > 100) {
+        throw new AppError(400, 'BAD_REQUEST', 'Falta la cabecera Idempotency-Key');
+      }
+      const input = createBookingInputSchema.parse(req.body);
+      const { replayed, ...created } = await bookings.create(authOf(res).user.id, input, key);
+      res.status(replayed ? 200 : 201).json(created);
+    },
+  );
+
+  router.get('/me/bookings', async (req, res) => {
+    const query = myBookingsQuerySchema.parse(req.query);
+    res.json(await bookings.listMine(authOf(res).user.id, query));
+  });
+  router.get('/me/bookings/:id', async (req, res) => {
+    res.json(await bookings.getMine(authOf(res).user.id, idParam(req, 'id')));
+  });
+  router.get('/me/bookings/:id/calendar.ics', async (req, res) => {
+    sendIcs(res, await bookings.icsMine(authOf(res).user.id, idParam(req, 'id')));
+  });
+  router.post('/me/bookings/:id/cancel', async (req, res) => {
+    const { reason } = cancelInputSchema.parse(req.body ?? {});
+    res.json(await bookings.cancelMine(authOf(res).user.id, idParam(req, 'id'), reason));
+  });
+  router.post('/me/bookings/:id/reschedule', async (req, res) => {
+    const input = rescheduleInputSchema.parse(req.body);
+    res.json(await bookings.rescheduleMine(authOf(res).user.id, idParam(req, 'id'), input));
+  });
+
+  return router;
+}
+
+/** Agenda, turnos y clientes del negocio, bajo `/businesses/:businessId`. */
+export function businessBookingRoutes(bookings: BookingsService): Router {
+  const router = Router({ mergeParams: true });
+
+  router.get('/bookings', async (req, res) => {
+    const query = agendaQuerySchema.parse(req.query);
+    res.json(await bookings.agenda(memberOf(res), query));
+  });
+  router.post('/bookings', async (req, res) => {
+    const input = staffBookingInputSchema.parse(req.body);
+    res.status(201).json(await bookings.createForCustomer(memberOf(res), input));
+  });
+  router.post('/bookings/reassign', async (req, res) => {
+    const { fromResourceId, toResourceId } = reassignInputSchema.parse(req.body);
+    res.json(await bookings.reassign(memberOf(res), fromResourceId, toResourceId));
+  });
+  router.get('/bookings/:id', async (req, res) => {
+    res.json(await bookings.getForBusiness(memberOf(res), idParam(req, 'id')));
+  });
+  router.patch('/bookings/:id/notes', async (req, res) => {
+    const { internalNotes } = bookingNotesInputSchema.parse(req.body);
+    res.json(await bookings.setNotes(memberOf(res), idParam(req, 'id'), internalNotes));
+  });
+  router.post('/bookings/:id/cancel', async (req, res) => {
+    const { reason } = cancelInputSchema.parse(req.body ?? {});
+    res.json(await bookings.cancelForBusiness(memberOf(res), idParam(req, 'id'), reason));
+  });
+  router.post('/bookings/:id/reschedule', async (req, res) => {
+    const input = rescheduleInputSchema.parse(req.body);
+    res.json(await bookings.rescheduleForBusiness(memberOf(res), idParam(req, 'id'), input));
+  });
+  router.post('/bookings/:id/complete', async (req, res) => {
+    res.json(await bookings.complete(memberOf(res), idParam(req, 'id')));
+  });
+  router.post('/bookings/:id/no-show', async (req, res) => {
+    res.json(await bookings.noShow(memberOf(res), idParam(req, 'id')));
+  });
+
+  router.get('/customers', async (req, res) => {
+    const query = customersQuerySchema.parse(req.query);
+    res.json(await bookings.listCustomers(memberOf(res), query));
+  });
+  router.get('/customers/:id', async (req, res) => {
+    res.json(await bookings.getCustomer(memberOf(res), idParam(req, 'id')));
+  });
+  router.patch('/customers/:id', async (req, res) => {
+    const { notes } = customerUpdateSchema.parse(req.body);
+    await bookings.updateCustomer(memberOf(res), idParam(req, 'id'), notes);
+    res.sendStatus(204);
+  });
+  router.post('/customers/:id/block', async (req, res) => {
+    await bookings.setBlocked(memberOf(res), idParam(req, 'id'), true);
+    res.sendStatus(204);
+  });
+  router.post('/customers/:id/unblock', async (req, res) => {
+    await bookings.setBlocked(memberOf(res), idParam(req, 'id'), false);
+    res.sendStatus(204);
+  });
+
+  return router;
+}

@@ -19,7 +19,13 @@ export type Action =
   | 'availability:write'
   | 'timeOff:read'
   | 'timeOff:write'
-  | 'members:manage';
+  | 'members:manage'
+  | 'bookings:read'
+  | 'bookings:write'
+  | 'bookings:reassign'
+  | 'customers:read'
+  | 'customers:write'
+  | 'customers:block';
 
 /** Qué roles pueden cada acción (ver 🔗 API › Negocio: A = admin, E = admin o empleado). */
 const allowed: Record<Action, readonly MemberRole[]> = {
@@ -32,6 +38,12 @@ const allowed: Record<Action, readonly MemberRole[]> = {
   'timeOff:read': ['admin', 'staff'],
   'timeOff:write': ['admin', 'staff'],
   'members:manage': ['admin'],
+  'bookings:read': ['admin', 'staff'],
+  'bookings:write': ['admin', 'staff'],
+  'bookings:reassign': ['admin'],
+  'customers:read': ['admin', 'staff'],
+  'customers:write': ['admin', 'staff'],
+  'customers:block': ['admin'],
 };
 
 /** Denegar por defecto: el único lugar donde se decide qué puede hacer cada rol. */

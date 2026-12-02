@@ -17,6 +17,8 @@ import { availabilityRoutes } from '../availability/routes.ts';
 import type { AvailabilityService } from '../availability/service.ts';
 import { catalogRoutes } from '../catalog/routes.ts';
 import type { CatalogService } from '../catalog/service.ts';
+import { businessBookingRoutes } from '../bookings/routes.ts';
+import type { BookingsService } from '../bookings/service.ts';
 import { memberOf } from './policies.ts';
 import type { BusinessesService } from './service.ts';
 
@@ -24,6 +26,7 @@ export interface BusinessRoutesDeps {
   businesses: BusinessesService;
   catalog: CatalogService;
   availability: AvailabilityService;
+  bookings: BookingsService;
   requireAuth: RequestHandler;
 }
 
@@ -36,6 +39,7 @@ export function businessRoutes({
   businesses,
   catalog,
   availability,
+  bookings,
   requireAuth,
 }: BusinessRoutesDeps): Router {
   const router = Router();
@@ -132,5 +136,6 @@ export function businessRoutes({
 
   tenant.use(catalogRoutes(catalog));
   tenant.use(availabilityRoutes(availability));
+  tenant.use(businessBookingRoutes(bookings));
   return router;
 }
