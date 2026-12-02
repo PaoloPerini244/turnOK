@@ -205,28 +205,16 @@ function UserMenu({ compact, guestActions }: { compact: boolean; guestActions: b
         loading={logout.isPending}
       >
         <Flex align="center" gap="small">
-          <span aria-hidden="true">
-            <Avatar
-              size={24}
-              style={{ fontSize: 12, background: token.colorPrimary, color: token.colorWhite }}
-            >
-              {initials(user.name)}
-            </Avatar>
-          </span>
+          <Avatar
+            size={24}
+            icon={<UserOutlined />}
+            style={{ background: token.colorPrimary, color: token.colorWhite }}
+          />
           {!compact && <span>{firstName}</span>}
         </Flex>
       </Button>
     </Dropdown>
   );
-}
-
-function initials(name: string) {
-  return name
-    .split(' ')
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((part) => part[0]?.toUpperCase())
-    .join('');
 }
 
 /** Zona de la persona (Mi cuenta, Mis turnos y sus negocios): el shell con su menú lateral. */
