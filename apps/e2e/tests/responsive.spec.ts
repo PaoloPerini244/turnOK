@@ -50,7 +50,7 @@ for (const viewport of viewports) {
     await page.getByRole('menuitem', { name: 'Servicios' }).click();
     await expect(page).toHaveURL(/\/servicios$/);
 
-    await page.getByRole('button', { name: 'Menú de la cuenta' }).click();
+    await page.getByRole('button', { name: /menú de la cuenta/ }).click();
     await page.getByRole('menuitem', { name: 'Mis turnos' }).click();
     await expect(page).toHaveURL(/\/mis-turnos$/);
     await expectFits(page);

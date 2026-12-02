@@ -155,6 +155,7 @@ function UserMenu({ compact, guestActions }: { compact: boolean; guestActions: b
   const me = useMe();
   const logout = useLogout();
   const navigate = useNavigate();
+  const { token } = theme.useToken();
 
   if (me.isPending) return null;
   if (!me.data) {
@@ -172,6 +173,7 @@ function UserMenu({ compact, guestActions }: { compact: boolean; guestActions: b
   }
 
   const { user, businesses } = me.data;
+  const firstName = user.name.split(' ')[0] ?? user.name;
   const items: MenuItems = [
     { key: '/cuenta', icon: <UserOutlined />, label: 'Mi cuenta' },
     { key: '/mis-turnos', icon: <CalendarOutlined />, label: 'Mis turnos' },
@@ -197,12 +199,20 @@ function UserMenu({ compact, guestActions }: { compact: boolean; guestActions: b
 
   return (
     <Dropdown menu={{ items, onClick }} trigger={['click']} placement="bottomRight">
-      <Button type="text" aria-label="Menú de la cuenta" loading={logout.isPending}>
+      <Button
+        type="text"
+        aria-label={`${firstName} · menú de la cuenta`}
+        loading={logout.isPending}
+      >
         <Flex align="center" gap="small">
-          <Avatar size={24} style={{ fontSize: 12 }}>
+          <Avatar
+            size={24}
+            aria-hidden
+            style={{ fontSize: 12, background: token.colorPrimary, color: token.colorWhite }}
+          >
             {initials(user.name)}
           </Avatar>
-          {!compact && <span>{user.name.split(' ')[0]}</span>}
+          {!compact && <span>{firstName}</span>}
         </Flex>
       </Button>
     </Dropdown>
