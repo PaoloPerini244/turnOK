@@ -49,6 +49,7 @@ import {
   type ServiceRow,
 } from './repository.ts';
 import { activeStatuses, nextStatus } from './transitions.ts';
+import { trackEvent } from '../metrics/events.ts';
 
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
@@ -63,6 +64,7 @@ const notifyJobSchema = z.object({
     'rescheduled',
     'payment_rejected',
     'expired',
+    'reminder',
   ]),
 });
 
@@ -453,6 +455,7 @@ export function createBookingsService({
       cancelled_late: late,
       cancel_reason: reason,
     });
+    await trackEvent(trx, row.business_id, 'booking_cancelled', { by: 'customer', late });
     await notify(trx, row.id, 'cancelled');
   }
 
@@ -607,6 +610,7 @@ export function createBookingsService({
             })
             .returning('id')
             .executeTakeFirstOrThrow();
+          await trackEvent(trx, business.id, 'booking_created', { source: 'online' });
           await notify(trx, row.id, status === 'confirmed' ? 'confirmed' : 'pending_payment');
           return row.id;
         });
@@ -805,6 +809,7 @@ export function createBookingsService({
             })
             .returning('id')
             .executeTakeFirstOrThrow();
+          await trackEvent(trx, member.businessId, 'booking_created', { source: 'staff' });
           await leaveTenantRole(trx);
           await notify(trx, row.id, 'confirmed');
           return row.id;
@@ -845,6 +850,7 @@ export function createBookingsService({
         const row = await loadBooking(trx, { id });
         if (!row) throw notFound();
         await transition(trx, row, 'cancel', { cancelled_by: 'business', cancel_reason: reason });
+        await trackEvent(trx, row.business_id, 'booking_cancelled', { by: 'business' });
         await leaveTenantRole(trx);
         await notify(trx, row.id, 'cancelled');
       });
@@ -1055,6 +1061,69 @@ export function createBookingsService({
       if (result.numUpdatedRows === 0n) throw notFound();
     },
 
+    // Tareas programadas (las llama `POST /internal/cron`).
+
+    /**
+     * Recordatorio 24 horas antes (D7) de los turnos confirmados. Sale una sola vez: la fila de
+     * `notifications_sent` (única por turno y tipo) se inserta en la misma transacción que encola
+     * el mail, así dos corridas simultáneas no lo duplican. Los turnos sacados con menos de 24
+     * horas no lo llevan: ya tienen el mail de confirmación.
+     */
+    async sendReminders(): Promise<number> {
+      const at = now();
+      const candidates = await db
+        .selectFrom('bookings as b')
+        .leftJoin('notifications_sent as n', (join) =>
+          join.onRef('n.booking_id', '=', 'b.id').on('n.kind', '=', 'reminder_24h'),
+        )
+        .select(['b.id', 'b.business_id'])
+        .where('b.status', '=', 'confirmed')
+        .where('b.starts_at', '>', at)
+        .where('b.starts_at', '<=', new Date(at.getTime() + DAY))
+        .where(sql<boolean>`b.created_at < b.starts_at - interval '24 hours'`)
+        .where('n.id', 'is', null)
+        .orderBy('b.starts_at')
+        .limit(500)
+        .execute();
+      let sent = 0;
+      for (const booking of candidates) {
+        const queued = await db.transaction().execute(async (trx) => {
+          const row = await trx
+            .insertInto('notifications_sent')
+            .values({
+              business_id: booking.business_id,
+              booking_id: booking.id,
+              kind: 'reminder_24h',
+              sent_at: now(),
+            })
+            .onConflict((oc) => oc.columns(['booking_id', 'kind']).doNothing())
+            .returning('id')
+            .executeTakeFirst();
+          if (!row) return false;
+          await notify(trx, booking.id, 'reminder');
+          return true;
+        });
+        if (queued) sent++;
+      }
+      if (sent > 0) logger.info({ sent }, 'recordatorios encolados');
+      return sent;
+    },
+
+    /** Pasa a atendidos los turnos confirmados que ya terminaron (D19). */
+    async completeFinished(): Promise<number> {
+      const result = await db
+        .updateTable('bookings')
+        .set({
+          status: nextStatus('confirmed', 'complete'),
+          version: sql`version + 1`,
+          updated_at: now(),
+        })
+        .where('status', '=', 'confirmed')
+        .where('ends_at', '<=', now())
+        .executeTakeFirst();
+      return Number(result.numUpdatedRows);
+    },
+
     jobHandlers: {
       /**
        * Manda el aviso con un enlace nuevo para ver, cancelar o agregar al calendario sin cuenta
@@ -1064,6 +1133,8 @@ export function createBookingsService({
         const { bookingId, kind } = notifyJobSchema.parse(data);
         const row = await loadBooking(db, { id: bookingId });
         if (!row?.customer_email) return;
+        // Si el turno se canceló o reprogramó entre medio, el recordatorio ya no corresponde.
+        if (kind === 'reminder' && (row.status !== 'confirmed' || row.starts_at <= now())) return;
         const token = newToken();
         await db
           .updateTable('bookings')

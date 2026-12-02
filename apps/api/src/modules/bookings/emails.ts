@@ -2,7 +2,13 @@ import { escapeHtml } from '../businesses/emails.ts';
 import type { Mail } from '../notifications/mail.ts';
 
 export type BookingMailKind =
-  'confirmed' | 'pending_payment' | 'cancelled' | 'rescheduled' | 'payment_rejected' | 'expired';
+  | 'confirmed'
+  | 'pending_payment'
+  | 'cancelled'
+  | 'rescheduled'
+  | 'payment_rejected'
+  | 'expired'
+  | 'reminder';
 
 export interface BookingMailData {
   to: string;
@@ -27,6 +33,7 @@ const subjects: Record<BookingMailKind, (d: BookingMailData) => string> = {
   rescheduled: (d) => `Cambió tu turno en ${d.businessName}`,
   payment_rejected: (d) => `${d.businessName} rechazó tu comprobante`,
   expired: (d) => `Se venció tu reserva en ${d.businessName}`,
+  reminder: (d) => `Recordatorio: tu turno en ${d.businessName}`,
 };
 
 const intros: Record<BookingMailKind, (d: BookingMailData) => string> = {
@@ -39,9 +46,11 @@ const intros: Record<BookingMailKind, (d: BookingMailData) => string> = {
     `${d.customerName}, ${d.businessName} rechazó el comprobante y el turno se canceló.${d.reason ? ` Motivo: ${d.reason}` : ''}`,
   expired: (d) =>
     `${d.customerName}, no llegó el comprobante a tiempo y el horario se liberó. Si todavía lo querés, reservá de nuevo.`,
+  reminder: (d) =>
+    `${d.customerName}, te esperamos en ${d.businessName}. Si no podés ir, cancelá el turno desde el enlace para liberar el horario.`,
 };
 
-/** Mails de confirmación, cancelación y reprogramación (D7: avisos solo por mail). */
+/** Mails de confirmación, recordatorio, cancelación y reprogramación (D7: avisos solo por mail). */
 export function bookingMail(kind: BookingMailKind, d: BookingMailData): Mail {
   const details = [
     `Servicio: ${d.serviceName}`,

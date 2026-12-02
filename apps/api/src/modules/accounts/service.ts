@@ -230,6 +230,19 @@ export function createAccountsService(deps: AccountsDeps) {
       return toUser(await repo.updateUser(db, userId, set));
     },
 
+    /** Tarea programada: borra las sesiones y los enlaces de mail vencidos. */
+    async purgeExpired(): Promise<number> {
+      const sessions = await db
+        .deleteFrom('sessions')
+        .where('expires_at', '<', now())
+        .executeTakeFirst();
+      const tokens = await db
+        .deleteFrom('email_tokens')
+        .where('expires_at', '<', now())
+        .executeTakeFirst();
+      return Number(sessions.numDeletedRows) + Number(tokens.numDeletedRows);
+    },
+
     /** Trabajos de la cola: crean el enlace al momento de mandar el mail (el token nunca se guarda en claro). */
     jobHandlers: {
       async [jobs.verificationRequested](data: unknown) {

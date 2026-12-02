@@ -35,6 +35,7 @@ import type { JobQueue } from '../notifications/queue.ts';
 import { invitationMail } from './emails.ts';
 import { authorize, type Member } from './policies.ts';
 import * as repo from './repository.ts';
+import { trackEvent } from '../metrics/events.ts';
 
 const DAY = 24 * 60 * 60_000;
 const INVITATION_TTL_MS = 7 * DAY;
@@ -166,6 +167,7 @@ export function createBusinessesService(deps: BusinessesDeps) {
         const business = await db.transaction().execute(async (trx) => {
           const row = await repo.insertBusiness(trx, input);
           await trx.insertInto('business_settings').values({ business_id: row.id }).execute();
+          await trackEvent(trx, row.id, 'business_created');
           await repo.upsertMember(trx, {
             business_id: row.id,
             user_id: user.id,

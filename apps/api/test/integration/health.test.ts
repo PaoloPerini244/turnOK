@@ -10,6 +10,7 @@ import type { AvailabilityService } from '../../src/modules/availability/service
 import type { BookingsService } from '../../src/modules/bookings/service.ts';
 import type { BusinessesService } from '../../src/modules/businesses/service.ts';
 import type { CatalogService } from '../../src/modules/catalog/service.ts';
+import type { FilesCleanup } from '../../src/modules/files/cleanup.ts';
 import type { PaymentsService } from '../../src/modules/payments/service.ts';
 
 // Corre en GitHub Actions contra el Postgres temporal del job (nunca contra Neon).
@@ -45,6 +46,7 @@ describe('base de datos', () => {
       businesses: {} as BusinessesService,
       catalog: {} as CatalogService,
       payments: {} as PaymentsService,
+      files: {} as FilesCleanup,
       cronSecret: 's'.repeat(32),
       drainQueue: () => Promise.resolve(),
       availability: {} as AvailabilityService,

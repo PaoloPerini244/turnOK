@@ -1,3 +1,8 @@
 packages:
   - apps/*
   - packages/*
+
+# Binarios de Wrangler (Worker de cron): sus scripts solo verifican el binario de la plataforma.
+allowBuilds:
+  esbuild: true
+  workerd: true

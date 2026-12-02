@@ -1,0 +1,18 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "turnok-cron",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  "triggers": {
+    // Cada 14 min: despierta a Render sin tocar la base (D27).
+    // Cada 15 min: tareas programadas de la API (vencimientos, recordatorios, limpieza).
+    "crons": ["*/14 * * * *", "*/15 * * * *"],
+  },
+  // Cuenta de fallas seguidas para avisar a la segunda. En local, Wrangler la simula.
+  // El id real se carga en el Hito 7 (wrangler kv namespace create turnok-cron-state).
+  "kv_namespaces": [{ "binding": "STATE", "id": "00000000000000000000000000000000" }],
+  "vars": {
+    "API_URL": "http://localhost:3100",
+  },
+  // Secretos (wrangler secret put; en local, .dev.vars): CRON_SECRET, ALERT_WEBHOOK_URL y ALERT_EMAIL.
+}

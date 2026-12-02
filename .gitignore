@@ -10,3 +10,7 @@ coverage/
 playwright-report/
 test-results/
 *.tsbuildinfo
+
+# Secretos locales del Worker (Wrangler)
+.dev.vars
+.wrangler/

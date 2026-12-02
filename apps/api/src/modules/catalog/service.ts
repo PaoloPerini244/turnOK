@@ -18,6 +18,7 @@ import { AppError } from '../../http/errors.ts';
 import { findFutureBookings } from '../bookings/future.ts';
 import { authorize, type Member } from '../businesses/policies.ts';
 import * as repo from './repository.ts';
+import { trackEvent } from '../metrics/events.ts';
 
 type ServiceRow = Awaited<ReturnType<typeof repo.listServices>>[number];
 type ResourceRow = Awaited<ReturnType<typeof repo.listResources>>[number];
@@ -119,8 +120,8 @@ export function createCatalogService({
       input: z.output<typeof serviceInputSchema>,
     ): Promise<Service> {
       authorize(member, 'catalog:write');
-      const row = await tenant(member, (trx) =>
-        trx
+      const row = await tenant(member, async (trx) => {
+        const created = await trx
           .insertInto('services')
           .values({
             business_id: member.businessId,
@@ -133,8 +134,10 @@ export function createCatalogService({
             position: input.position,
           })
           .returning(repo.serviceColumns)
-          .executeTakeFirstOrThrow(),
-      );
+          .executeTakeFirstOrThrow();
+        await trackEvent(trx, member.businessId, 'service_created');
+        return created;
+      });
       return toService(row);
     },
 
