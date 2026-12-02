@@ -18,9 +18,16 @@ test('crear cuenta, salir y volver a entrar', async ({ page }) => {
   await confirmEmail(email);
   await login(page, email);
   await expect(page).toHaveURL(/\/cuenta$/);
-
-  await page.getByRole('button', { name: /menú de la cuenta/ }).click();
-  await page.getByRole('menuitem', { name: 'Salir' }).click();
+  // Mi cuenta termina de cargar con la tarjeta del segundo factor; si el menú se abre antes, puede
+  // cerrarse mientras se acomoda la página: se vuelve a abrir.
+  await expect(page.getByRole('button', { name: 'Activar el segundo factor' })).toBeVisible();
+  await expect(async () => {
+    const salir = page.getByRole('menuitem', { name: 'Salir' });
+    if (!(await salir.isVisible())) {
+      await page.getByRole('button', { name: /menú de la cuenta/ }).click();
+    }
+    await salir.click({ timeout: 2_000 });
+  }).toPass();
   await expect(page).toHaveURL(/\/$/);
 
   await page.goto('/entrar');

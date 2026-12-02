@@ -44,6 +44,10 @@ export function buildTheme(mode: ThemeMode): ThemeConfig {
       colorPrimary: brand,
       colorInfo: brand,
       colorLink: brand,
+      // Los que deriva antd para el enlace con el mouse encima no llegan a AA: más oscuros de día
+      // y más claros de noche.
+      colorLinkHover: dark ? '#2dd4bf' : '#115e59',
+      colorLinkActive: dark ? '#5eead4' : '#134e4a',
       // Texto sobre colores llenos (botón primario, día elegido, avatar): oscuro en noche.
       colorTextLightSolid: dark ? surface : '#ffffff',
       colorBgLayout: surface,
