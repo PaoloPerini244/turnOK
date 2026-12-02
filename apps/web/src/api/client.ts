@@ -1,0 +1,65 @@
+import { errorResponseSchema, type ErrorCode } from '@turnok/shared';
+import type { FormInstance } from 'antd';
+import type { z } from 'zod';
+
+/** Error de la API con su código y mensaje (ver 🔗 API › Reglas generales). */
+export class ApiError extends Error {
+  readonly status: number;
+  readonly code: ErrorCode | 'NETWORK_ERROR';
+  readonly details: unknown;
+
+  constructor(status: number, code: ApiError['code'], message: string, details?: unknown) {
+    super(message);
+    this.name = 'ApiError';
+    this.status = status;
+    this.code = code;
+    this.details = details;
+  }
+}
+
+interface RequestOptions<T> {
+  method?: 'GET' | 'POST' | 'PATCH' | 'DELETE';
+  body?: unknown;
+  schema?: z.ZodType<T>;
+}
+
+export async function apiRequest<T = void>(
+  path: string,
+  { method = 'GET', body, schema }: RequestOptions<T> = {},
+): Promise<T> {
+  let res: Response;
+  try {
+    res = await fetch(`/api/v1${path}`, {
+      method,
+      headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+  } catch {
+    throw new ApiError(0, 'NETWORK_ERROR', 'No hay conexión con el servidor. Probá de nuevo.');
+  }
+  if (!res.ok) {
+    const parsed = errorResponseSchema.safeParse(await res.json().catch(() => null));
+    if (parsed.success) {
+      const { code, message, details } = parsed.data.error;
+      throw new ApiError(res.status, code, message, details);
+    }
+    throw new ApiError(res.status, 'INTERNAL_ERROR', 'Algo salió mal. Probá de nuevo.');
+  }
+  if (!schema) return undefined as T;
+  return schema.parse(await res.json());
+}
+
+/** Errores por campo que manda la API (`VALIDATION_ERROR`), para mostrarlos en el formulario. */
+export function fieldErrorsOf(error: unknown): { name: string; errors: string[] }[] {
+  if (!(error instanceof ApiError) || !Array.isArray(error.details)) return [];
+  return (error.details as { path?: unknown[]; message?: string }[])
+    .filter((d) => typeof d.path?.[0] === 'string' && d.message)
+    .map((d) => ({ name: d.path?.[0] as string, errors: [d.message as string] }));
+}
+
+/** Muestra en el formulario los errores por campo de la API. Devuelve si había alguno. */
+export function showFieldErrors<T>(form: FormInstance<T>, error: unknown): boolean {
+  const fields = fieldErrorsOf(error);
+  form.setFields(fields as Parameters<FormInstance<T>['setFields']>[0]);
+  return fields.length > 0;
+}

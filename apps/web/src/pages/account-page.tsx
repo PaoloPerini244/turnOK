@@ -1,0 +1,131 @@
+import { nameSchema, phoneSchema, type UpdateMeInput, type User } from '@turnok/shared';
+import {
+  Alert,
+  App,
+  Button,
+  Card,
+  Descriptions,
+  Flex,
+  Form,
+  Input,
+  Layout,
+  Spin,
+  Typography,
+} from 'antd';
+import { Link, Navigate, useNavigate } from 'react-router';
+import { useLogout, useMe, useResendVerification, useUpdateMe } from '../api/accounts.ts';
+import { showFieldErrors } from '../api/client.ts';
+import { zodRule } from '../forms.ts';
+
+export function AccountPage() {
+  const me = useMe();
+
+  if (me.isPending) {
+    return (
+      <Flex align="center" justify="center" style={{ minHeight: '100vh' }}>
+        <Spin />
+      </Flex>
+    );
+  }
+  if (me.isError) {
+    return <Alert type="error" showIcon title={me.error.message} style={{ margin: 16 }} />;
+  }
+  if (!me.data) return <Navigate to="/entrar?next=/cuenta" replace />;
+  return <Account user={me.data.user} />;
+}
+
+function Account({ user }: { user: User }) {
+  const [form] = Form.useForm<UpdateMeInput>();
+  const update = useUpdateMe();
+  const resend = useResendVerification();
+  const logout = useLogout();
+  const navigate = useNavigate();
+  const { message } = App.useApp();
+
+  const onFinish = (values: UpdateMeInput) => {
+    update.mutate(values, {
+      onSuccess: () => void message.success('Datos guardados'),
+      onError: (error) => {
+        if (!showFieldErrors(form, error)) void message.error(error.message);
+      },
+    });
+  };
+
+  return (
+    <Layout style={{ minHeight: '100vh' }}>
+      <Layout.Content style={{ padding: 16 }}>
+        <Flex vertical gap="middle" style={{ maxWidth: 560, margin: '0 auto' }}>
+          <Flex justify="space-between" align="center">
+            <Link to="/">
+              <Typography.Title level={3} style={{ margin: 0 }}>
+                turnOK
+              </Typography.Title>
+            </Link>
+            <Button
+              loading={logout.isPending}
+              onClick={() => logout.mutate(undefined, { onSuccess: () => void navigate('/') })}
+            >
+              Salir
+            </Button>
+          </Flex>
+
+          {!user.emailVerified && (
+            <Alert
+              type="warning"
+              showIcon
+              title="Confirmá tu mail"
+              description={`Te mandamos un enlace a ${user.email}. Lo necesitás para reservar turnos o crear tu negocio.`}
+              action={
+                <Button
+                  size="small"
+                  loading={resend.isPending}
+                  disabled={resend.isSuccess}
+                  onClick={() =>
+                    resend.mutate(undefined, {
+                      onSuccess: () => void message.success('Te mandamos otro mail'),
+                      onError: (error) => void message.error(error.message),
+                    })
+                  }
+                >
+                  {resend.isSuccess ? 'Enviado' : 'Reenviar'}
+                </Button>
+              }
+            />
+          )}
+
+          <Card title="Mi cuenta">
+            <Descriptions
+              column={1}
+              items={[
+                { key: 'email', label: 'Mail', children: user.email },
+                {
+                  key: 'verified',
+                  label: 'Estado',
+                  children: user.emailVerified ? 'Mail confirmado' : 'Falta confirmar el mail',
+                },
+              ]}
+              style={{ marginBottom: 16 }}
+            />
+            <Form
+              form={form}
+              layout="vertical"
+              initialValues={{ name: user.name, phone: user.phone ?? '' }}
+              onFinish={onFinish}
+              requiredMark={false}
+            >
+              <Form.Item name="name" label="Nombre" rules={[zodRule(nameSchema)]}>
+                <Input autoComplete="name" />
+              </Form.Item>
+              <Form.Item name="phone" label="Teléfono (opcional)" rules={[zodRule(phoneSchema)]}>
+                <Input type="tel" autoComplete="tel" />
+              </Form.Item>
+              <Button type="primary" htmlType="submit" loading={update.isPending}>
+                Guardar
+              </Button>
+            </Form>
+          </Card>
+        </Flex>
+      </Layout.Content>
+    </Layout>
+  );
+}

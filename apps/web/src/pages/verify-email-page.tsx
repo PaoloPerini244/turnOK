@@ -1,0 +1,54 @@
+import { Button, Result, Spin } from 'antd';
+import { useEffect, useRef } from 'react';
+import { Link, useSearchParams } from 'react-router';
+import { useVerifyEmail } from '../api/accounts.ts';
+import { AuthCard } from '../components/auth-card.tsx';
+
+export function VerifyEmailPage() {
+  const [params] = useSearchParams();
+  const token = params.get('token');
+  const verify = useVerifyEmail();
+  const { mutate } = verify;
+  const sent = useRef(false);
+
+  useEffect(() => {
+    // Una sola vez aunque StrictMode monte dos veces: el enlace es de un solo uso.
+    if (!token || sent.current) return;
+    sent.current = true;
+    mutate(token);
+  }, [token, mutate]);
+
+  const toAccount = (
+    <Link to="/cuenta">
+      <Button type="primary">Ir a mi cuenta</Button>
+    </Link>
+  );
+
+  return (
+    <AuthCard title="Confirmar mail">
+      {verify.isSuccess ? (
+        <Result
+          status="success"
+          title="¡Mail confirmado!"
+          subTitle="Ya podés reservar turnos."
+          extra={toAccount}
+        />
+      ) : verify.isError || !token ? (
+        <Result
+          status="error"
+          title="No pudimos confirmar tu mail"
+          subTitle={verify.error?.message ?? 'Falta el enlace. Abrí el que te mandamos por mail.'}
+          extra={
+            <Link to="/cuenta">
+              <Button>Pedir otro desde mi cuenta</Button>
+            </Link>
+          }
+        />
+      ) : (
+        <Spin description="Confirmando…">
+          <div style={{ minHeight: 120 }} />
+        </Spin>
+      )}
+    </AuthCard>
+  );
+}

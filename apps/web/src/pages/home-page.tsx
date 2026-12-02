@@ -1,8 +1,11 @@
 import { useQuery } from '@tanstack/react-query';
-import { Badge, Card, Flex, Layout, Typography } from 'antd';
+import { Badge, Button, Card, Flex, Layout, Typography } from 'antd';
+import { Link } from 'react-router';
+import { useMe } from '../api/accounts.ts';
 import { fetchHealthReady } from '../api/health.ts';
 
 export function HomePage() {
+  const me = useMe();
   const health = useQuery({ queryKey: ['health', 'ready'], queryFn: fetchHealthReady, retry: 1 });
 
   const status = health.isPending
@@ -25,6 +28,22 @@ export function HomePage() {
           <Typography.Paragraph type="secondary">
             Turnos online para cualquier negocio. En construcción.
           </Typography.Paragraph>
+          <Flex gap="small">
+            {me.data ? (
+              <Link to="/cuenta">
+                <Button type="primary">Mi cuenta</Button>
+              </Link>
+            ) : (
+              <>
+                <Link to="/registro">
+                  <Button type="primary">Crear cuenta</Button>
+                </Link>
+                <Link to="/entrar">
+                  <Button>Entrar</Button>
+                </Link>
+              </>
+            )}
+          </Flex>
           <Card size="small">
             <Badge status={status.status} text={status.text} />
           </Card>
