@@ -7,16 +7,24 @@ import type { AvailabilityService } from './modules/availability/service.ts';
 import type { BookingsService } from './modules/bookings/service.ts';
 import type { BusinessesService } from './modules/businesses/service.ts';
 import type { CatalogService } from './modules/catalog/service.ts';
+import type { FilesCleanup } from './modules/files/cleanup.ts';
 import type { PaymentsService } from './modules/payments/service.ts';
 
 // Estos tests no tocan las cuentas ni los negocios.
 const noAccounts = {
-  accounts: {} as AccountsService,
+  accounts: { purgeExpired: () => Promise.resolve(4) } as unknown as AccountsService,
   businesses: {} as BusinessesService,
   catalog: {} as CatalogService,
   availability: {} as AvailabilityService,
-  bookings: {} as BookingsService,
-  payments: { expireOverdue: () => Promise.resolve(2) } as unknown as PaymentsService,
+  bookings: {
+    sendReminders: () => Promise.resolve(3),
+    completeFinished: () => Promise.resolve(1),
+  } as unknown as BookingsService,
+  payments: {
+    expireOverdue: () => Promise.resolve(2),
+    purgeOldReceipts: () => Promise.resolve(0),
+  } as unknown as PaymentsService,
+  files: { purgeOrphans: () => Promise.resolve(0) } as FilesCleanup,
   cronSecret: 's'.repeat(32),
   drainQueue: () => Promise.resolve(),
   appUrl: 'http://localhost:5180',
@@ -108,6 +116,27 @@ describe('API base', () => {
       .post('/api/v1/internal/cron')
       .set('X-Cron-Secret', 's'.repeat(32));
     expect(res.status).toBe(200);
-    expect(res.body).toEqual({ expiredBookings: 2 });
+    expect(res.body).toEqual({
+      expiredBookings: 2,
+      reminders: 3,
+      completedBookings: 1,
+      expiredSessions: 4,
+      orphanFiles: 0,
+      oldReceipts: 0,
+    });
+  });
+
+  it('POST /api/v1/internal/cron sigue con las demás tareas si una falla y responde 500', async () => {
+    const app = createApp({
+      logger,
+      checkDatabase: up,
+      ...noAccounts,
+      files: { purgeOrphans: () => Promise.reject(new Error('R2 caído')) } as FilesCleanup,
+    });
+    const res = await request(app)
+      .post('/api/v1/internal/cron')
+      .set('X-Cron-Secret', 's'.repeat(32));
+    expect(res.status).toBe(500);
+    expect(res.body).toMatchObject({ reminders: 3, oldReceipts: 0, failed: ['orphanFiles'] });
   });
 });

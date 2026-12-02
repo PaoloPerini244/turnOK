@@ -5,6 +5,7 @@ import type { Database } from '../../db/schema.ts';
 import { withTenant } from '../../db/tenant.ts';
 import { AppError } from '../../http/errors.ts';
 import { authorize, type Member } from '../businesses/policies.ts';
+import { trackEvent } from '../metrics/events.ts';
 
 const notFound = () => new AppError(404, 'NOT_FOUND', 'No encontrado');
 const unknownResource = () =>
@@ -92,6 +93,7 @@ export function createAvailabilityService({ db }: { db: Kysely<Database> }) {
               })),
             )
             .execute();
+          await trackEvent(trx, member.businessId, 'availability_set', { rules: rules.length });
         }
       });
     },

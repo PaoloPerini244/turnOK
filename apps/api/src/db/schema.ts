@@ -266,6 +266,31 @@ export interface AuditLogTable {
   created_at: DefaultTimestamp;
 }
 
+export type NotificationKind = 'reminder_24h';
+
+export interface NotificationsSentTable {
+  id: Generated<string>;
+  business_id: string;
+  booking_id: string;
+  kind: NotificationKind;
+  sent_at: DefaultTimestamp;
+}
+
+export type ProductEventName =
+  | 'business_created'
+  | 'service_created'
+  | 'availability_set'
+  | 'booking_created'
+  | 'booking_cancelled';
+
+export interface ProductEventsTable {
+  id: Generated<string>;
+  business_id: string;
+  name: ProductEventName;
+  data: ColumnType<Record<string, unknown>, string | undefined, never>;
+  created_at: DefaultTimestamp;
+}
+
 export interface Database {
   users: UsersTable;
   sessions: SessionsTable;
@@ -286,4 +311,6 @@ export interface Database {
   bookings: BookingsTable;
   payment_receipts: PaymentReceiptsTable;
   audit_log: AuditLogTable;
+  notifications_sent: NotificationsSentTable;
+  product_events: ProductEventsTable;
 }

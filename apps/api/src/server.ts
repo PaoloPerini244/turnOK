@@ -8,6 +8,7 @@ import { createAvailabilityService } from './modules/availability/service.ts';
 import { createBookingsService } from './modules/bookings/service.ts';
 import { createBusinessesService } from './modules/businesses/service.ts';
 import { createCatalogService } from './modules/catalog/service.ts';
+import { createFilesCleanup } from './modules/files/cleanup.ts';
 import { createR2Storage } from './modules/files/storage.ts';
 import { createMailSender } from './modules/notifications/mail.ts';
 import { createJobQueue } from './modules/notifications/queue.ts';
@@ -93,6 +94,7 @@ const app = createApp({
   availability,
   bookings,
   payments,
+  files: createFilesCleanup({ db, logger, storage }),
   cronSecret: config.CRON_SECRET,
   drainQueue: () => queue.drain(),
   appUrl: config.APP_URL,

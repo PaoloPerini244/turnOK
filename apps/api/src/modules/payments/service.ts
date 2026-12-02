@@ -32,6 +32,8 @@ export interface PaymentsDeps {
 }
 
 const AUDIT_PAGE_SIZE = 50;
+const DAY = 86_400_000;
+const RECEIPT_RETENTION_DAYS = 180;
 
 const notFound = () => new AppError(404, 'NOT_FOUND', 'No encontrado');
 const toApiStatus = (status: DbReceiptStatus) => status.toUpperCase() as ReceiptStatus;
@@ -468,6 +470,31 @@ export function createPaymentsService({
       }
       if (expired > 0) logger.info({ expired }, 'turnos vencidos sin comprobante');
       return expired;
+    },
+
+    /**
+     * Retención: borra los comprobantes de turnos de hace más de 180 días (🗄️ Base de datos ›
+     * Datos personales y retención), primero el archivo y después las filas. Sin R2 no hace nada.
+     */
+    async purgeOldReceipts(): Promise<number> {
+      if (!storage) return 0;
+      const old = await db
+        .selectFrom('payment_receipts as r')
+        .innerJoin('bookings as b', 'b.id', 'r.booking_id')
+        .innerJoin('files as f', 'f.id', 'r.file_id')
+        .select(['r.id', 'r.file_id', 'f.storage_key'])
+        .where('b.starts_at', '<', new Date(now().getTime() - RECEIPT_RETENTION_DAYS * DAY))
+        .limit(200)
+        .execute();
+      for (const receipt of old) {
+        await storage.delete('private', receipt.storage_key);
+        await db.transaction().execute(async (trx) => {
+          await trx.deleteFrom('payment_receipts').where('id', '=', receipt.id).execute();
+          await trx.deleteFrom('files').where('id', '=', receipt.file_id).execute();
+        });
+      }
+      if (old.length > 0) logger.info({ deleted: old.length }, 'comprobantes viejos borrados');
+      return old.length;
     },
   };
 }

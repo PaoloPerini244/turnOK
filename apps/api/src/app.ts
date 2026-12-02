@@ -15,6 +15,7 @@ import { businessRoutes } from './modules/businesses/routes.ts';
 import type { BusinessesService } from './modules/businesses/service.ts';
 import type { CatalogService } from './modules/catalog/service.ts';
 import { cronRoutes } from './modules/cron/routes.ts';
+import type { FilesCleanup } from './modules/files/cleanup.ts';
 import { healthRoutes, type HealthDeps } from './modules/health/routes.ts';
 import { receiptRoutes } from './modules/payments/routes.ts';
 import type { PaymentsService } from './modules/payments/service.ts';
@@ -27,6 +28,7 @@ export interface AppDeps extends HealthDeps {
   availability: AvailabilityService;
   bookings: BookingsService;
   payments: PaymentsService;
+  files: FilesCleanup;
   /** Secreto de `POST /internal/cron` (lo manda el Cloudflare Worker). */
   cronSecret: string;
   /** Procesa la cola de trabajos al final de las tareas programadas. */
@@ -50,6 +52,7 @@ export function createApp({
   availability,
   bookings,
   payments,
+  files,
   cronSecret,
   drainQueue,
   appUrl,
@@ -96,7 +99,14 @@ export function createApp({
     rateLimit({ limit: 30, windowMs: 60_000 }, byIp),
     cronRoutes({
       cronSecret,
-      tasks: { expiredBookings: () => payments.expireOverdue() },
+      tasks: {
+        expiredBookings: () => payments.expireOverdue(),
+        reminders: () => bookings.sendReminders(),
+        completedBookings: () => bookings.completeFinished(),
+        expiredSessions: () => accounts.purgeExpired(),
+        orphanFiles: () => files.purgeOrphans(),
+        oldReceipts: () => payments.purgeOldReceipts(),
+      },
       drain: drainQueue,
     }),
   );
