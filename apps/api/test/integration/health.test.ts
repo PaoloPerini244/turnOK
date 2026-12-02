@@ -1,0 +1,45 @@
+import { sql } from 'kysely';
+import { pino } from 'pino';
+import request from 'supertest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { createApp } from '../../src/app.ts';
+import { checkDatabase, createDatabase } from '../../src/db/database.ts';
+import { migrateToLatest } from '../../src/db/migrator.ts';
+
+// Corre en GitHub Actions contra el Postgres temporal del job (nunca contra Neon).
+const url = process.env.DATABASE_URL_DIRECT ?? process.env.DATABASE_URL;
+if (!url) throw new Error('Falta DATABASE_URL_DIRECT para los tests de integración');
+
+const db = createDatabase(url, { max: 2 });
+
+beforeAll(async () => {
+  const { error } = await migrateToLatest(db);
+  if (error) throw error;
+});
+
+afterAll(() => db.destroy());
+
+describe('base de datos', () => {
+  it('las migraciones dejan instalada la extensión citext', async () => {
+    const { rows } = await sql<{ ok: boolean }>`
+      select exists (select 1 from pg_extension where extname = 'citext') as ok
+    `.execute(db);
+    expect(rows[0]?.ok).toBe(true);
+  });
+
+  it('volver a migrar no hace nada', async () => {
+    const { error, results } = await migrateToLatest(db);
+    expect(error).toBeUndefined();
+    expect(results).toEqual([]);
+  });
+
+  it('GET /api/v1/health/ready responde OK con la base conectada', async () => {
+    const app = createApp({
+      logger: pino({ level: 'silent' }),
+      checkDatabase: () => checkDatabase(db),
+    });
+    const res = await request(app).get('/api/v1/health/ready');
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ status: 'OK', database: 'UP' });
+  });
+});
