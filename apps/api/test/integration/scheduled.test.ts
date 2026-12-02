@@ -2,7 +2,6 @@ import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createDatabase } from '../../src/db/database.ts';
-import { migrateToLatest } from '../../src/db/migrator.ts';
 import { createMemoryStorage } from '../../src/modules/files/storage.ts';
 import { createMemoryMailSender } from '../../src/modules/notifications/mail.ts';
 import { createJobQueue, type JobQueue } from '../../src/modules/notifications/queue.ts';
@@ -21,8 +20,6 @@ let queue: JobQueue;
 let app: ReturnType<typeof buildTestApp>['app'];
 
 beforeAll(async () => {
-  const { error } = await migrateToLatest(db);
-  if (error) throw error;
   queue = await createJobQueue(url, logger);
   const built = buildTestApp({
     db,
