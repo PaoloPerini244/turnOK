@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { loadConfig } from './config.ts';
 
 const base = {
-  APP_URL: 'http://localhost:5173',
+  APP_URL: 'http://localhost:5180',
   DATABASE_URL: 'postgresql://user:pass@localhost:5432/turnok',
   DATABASE_URL_DIRECT: 'postgresql://user:pass@localhost:5432/turnok',
   SESSION_SECRET: 'x'.repeat(32),
@@ -13,7 +13,7 @@ describe('loadConfig', () => {
   it('acepta la configuración mínima de desarrollo y completa los valores por defecto', () => {
     const config = loadConfig(base);
     expect(config.NODE_ENV).toBe('development');
-    expect(config.PORT).toBe(3000);
+    expect(config.PORT).toBe(3100);
     expect(config.MAIL_PROVIDER).toBe('ethereal');
     expect(config.R2_ACCOUNT_ID).toBeUndefined();
   });

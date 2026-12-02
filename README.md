@@ -43,10 +43,10 @@ cp .env.example .env     # pegar las cadenas del proyecto de Neon de desarrollo
 pnpm install
 pnpm mail:ethereal       # opcional: crea el buzón de prueba para los mails
 pnpm db:migrate
-pnpm dev                 # API en http://localhost:3000 y web en http://localhost:5173
+pnpm dev                 # API en http://localhost:3100 y web en http://localhost:5180
 ```
 
-Comprobar que todo está conectado: <http://localhost:5173/api/v1/health/ready>.
+Comprobar que todo está conectado: <http://localhost:5180/api/v1/health/ready>.
 
 ## Scripts
 
