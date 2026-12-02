@@ -1,21 +1,58 @@
-import { Alert, Button, Flex, Layout, Menu, Spin, Typography } from 'antd';
+import {
+  AuditOutlined,
+  CalendarOutlined,
+  ClockCircleOutlined,
+  FileDoneOutlined,
+  FormOutlined,
+  SettingOutlined,
+  ShopOutlined,
+  StopOutlined,
+  TagsOutlined,
+  TeamOutlined,
+  UsergroupAddOutlined,
+} from '@ant-design/icons';
+import { Alert, Flex, Spin } from 'antd';
+import type { ReactNode } from 'react';
 import { Link, Navigate, Outlet, useLocation, useNavigate, useParams } from 'react-router';
 import { useMe } from '../../api/accounts.ts';
 import { useBusiness } from '../../api/businesses.ts';
+import { AppShell } from '../../components/app-shell.tsx';
 import type { PanelContext } from './panel-context.ts';
 
-const sections = [
-  { key: 'agenda', label: 'Agenda', adminOnly: false },
-  { key: 'comprobantes', label: 'Comprobantes', adminOnly: false },
-  { key: 'clientes', label: 'Clientes', adminOnly: false },
-  { key: '', label: 'Datos del negocio', adminOnly: false },
-  { key: 'reglas', label: 'Reglas de reserva', adminOnly: false },
-  { key: 'servicios', label: 'Servicios', adminOnly: false },
-  { key: 'recursos', label: 'Recursos y horarios', adminOnly: false },
-  { key: 'campos', label: 'Datos a pedir', adminOnly: false },
-  { key: 'bloqueos', label: 'Bloqueos y feriados', adminOnly: false },
-  { key: 'equipo', label: 'Equipo', adminOnly: true },
-  { key: 'auditoria', label: 'Auditoría', adminOnly: true },
+interface Section {
+  key: string;
+  label: string;
+  icon: ReactNode;
+  adminOnly?: boolean;
+}
+
+const groups: { label: string; sections: Section[] }[] = [
+  {
+    label: 'Día a día',
+    sections: [
+      { key: 'agenda', label: 'Agenda', icon: <CalendarOutlined /> },
+      { key: 'comprobantes', label: 'Comprobantes', icon: <FileDoneOutlined /> },
+      { key: 'clientes', label: 'Clientes', icon: <TeamOutlined /> },
+    ],
+  },
+  {
+    label: 'Configuración',
+    sections: [
+      { key: '', label: 'Datos del negocio', icon: <ShopOutlined /> },
+      { key: 'reglas', label: 'Reglas de reserva', icon: <SettingOutlined /> },
+      { key: 'servicios', label: 'Servicios', icon: <TagsOutlined /> },
+      { key: 'recursos', label: 'Recursos y horarios', icon: <ClockCircleOutlined /> },
+      { key: 'campos', label: 'Datos a pedir', icon: <FormOutlined /> },
+      { key: 'bloqueos', label: 'Bloqueos y feriados', icon: <StopOutlined /> },
+    ],
+  },
+  {
+    label: 'Administración',
+    sections: [
+      { key: 'equipo', label: 'Equipo', icon: <UsergroupAddOutlined />, adminOnly: true },
+      { key: 'auditoria', label: 'Auditoría', icon: <AuditOutlined />, adminOnly: true },
+    ],
+  },
 ];
 
 /** Panel del negocio: menú por sección y el contenido de la sección elegida. */
@@ -36,44 +73,38 @@ export function PanelPage() {
   if (!me.data) return <Navigate to={`/entrar?next=/panel/${businessId}`} replace />;
   if (business.isError) {
     return (
-      <Flex vertical gap="middle" style={{ maxWidth: 560, margin: '48px auto', padding: 16 }}>
-        <Alert type="error" showIcon title={business.error.message} />
-        <Link to="/cuenta">Volver a mi cuenta</Link>
-      </Flex>
+      <AppShell maxWidth={560}>
+        <Flex vertical gap="middle">
+          <Alert type="error" showIcon title={business.error.message} />
+          <Link to="/cuenta">Volver a mi cuenta</Link>
+        </Flex>
+      </AppShell>
     );
   }
 
   const { role, resourceId } = business.data;
   const context: PanelContext = { businessId, role, resourceId, isAdmin: role === 'ADMIN' };
   const current = pathname.split('/')[3] ?? '';
-  const items = sections
-    .filter((s) => context.isAdmin || !s.adminOnly)
-    .map((s) => ({ key: s.key, label: s.label }));
+  const items = groups
+    .map((g) => ({
+      type: 'group' as const,
+      label: g.label,
+      children: g.sections
+        .filter((s) => context.isAdmin || !s.adminOnly)
+        .map((s) => ({ key: s.key, label: s.label, icon: s.icon })),
+    }))
+    .filter((g) => g.children.length > 0);
 
   return (
-    <Layout style={{ minHeight: '100vh' }}>
-      <Layout.Header style={{ display: 'flex', alignItems: 'center', gap: 16, paddingInline: 16 }}>
-        <Typography.Title level={4} style={{ margin: 0, color: '#fff', flex: 1 }} ellipsis>
-          {business.data.business.name}
-        </Typography.Title>
-        <Button onClick={() => void navigate('/cuenta')}>Mi cuenta</Button>
-      </Layout.Header>
-      <Layout>
-        <Layout.Sider breakpoint="md" collapsedWidth={0} width={220} theme="light">
-          <Menu
-            mode="inline"
-            selectedKeys={[current]}
-            items={items}
-            onClick={({ key }) => void navigate(`/panel/${businessId}${key ? `/${key}` : ''}`)}
-            style={{ height: '100%' }}
-          />
-        </Layout.Sider>
-        <Layout.Content style={{ padding: 16 }}>
-          <div style={{ maxWidth: 960 }}>
-            <Outlet context={context} />
-          </div>
-        </Layout.Content>
-      </Layout>
-    </Layout>
+    <AppShell
+      context={business.data.business.name}
+      nav={{
+        items,
+        selectedKey: current,
+        onSelect: (key) => void navigate(`/panel/${businessId}${key ? `/${key}` : ''}`),
+      }}
+    >
+      <Outlet context={context} />
+    </AppShell>
   );
 }

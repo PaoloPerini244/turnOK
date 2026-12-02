@@ -4,9 +4,22 @@ import {
   updateBusinessInputSchema,
   type UpdateBusinessInput,
 } from '@turnok/shared';
-import { Avatar, Button, Card, Flex, Form, Input, Select, Typography, Upload } from 'antd';
+import {
+  Avatar,
+  Button,
+  Card,
+  Col,
+  Flex,
+  Form,
+  Input,
+  Row,
+  Select,
+  Typography,
+  Upload,
+} from 'antd';
 import { useBusiness, useBusinessActions } from '../../api/businesses.ts';
 import { showFieldErrors } from '../../api/client.ts';
+import { SlugField } from '../../components/slug-field.tsx';
 import { zodRule } from '../../forms.ts';
 import { usePanel, useNotify } from './panel-context.ts';
 import { timezoneOptions } from './timezones.ts';
@@ -80,28 +93,36 @@ export function BusinessSection() {
             bookingInfoText: business.bookingInfoText ?? '',
           }}
         >
-          <Form.Item name="name" label="Nombre" rules={[zodRule(fields.name.unwrap())]}>
-            <Input maxLength={80} />
-          </Form.Item>
-          <Form.Item
-            name="slug"
-            label="Enlace"
-            extra="Si lo cambiás, el enlace viejo sigue funcionando y lleva al nuevo."
-            rules={[zodRule(fields.slug.unwrap())]}
-          >
-            <Input addonBefore="turnok/" maxLength={40} />
-          </Form.Item>
-          <Form.Item name="timezone" label="Zona horaria">
-            <Select showSearch options={timezoneOptions} />
-          </Form.Item>
+          <Row gutter={16}>
+            <Col xs={24} md={12}>
+              <Form.Item name="name" label="Nombre" rules={[zodRule(fields.name.unwrap())]}>
+                <Input maxLength={80} />
+              </Form.Item>
+            </Col>
+            <Col xs={24} md={12}>
+              <SlugField
+                rule={zodRule(fields.slug.unwrap())}
+                extra="Si lo cambiás, el enlace viejo sigue funcionando y lleva al nuevo."
+              />
+            </Col>
+            <Col xs={24} md={12}>
+              <Form.Item name="timezone" label="Zona horaria">
+                <Select showSearch options={timezoneOptions} />
+              </Form.Item>
+            </Col>
+            <Col xs={24} md={12}>
+              <Form.Item name="phone" label="Teléfono">
+                <Input maxLength={30} />
+              </Form.Item>
+            </Col>
+            <Col xs={24}>
+              <Form.Item name="address" label="Dirección">
+                <Input maxLength={200} />
+              </Form.Item>
+            </Col>
+          </Row>
           <Form.Item name="description" label="Descripción">
             <Input.TextArea maxLength={1000} autoSize={{ minRows: 2, maxRows: 6 }} />
-          </Form.Item>
-          <Form.Item name="address" label="Dirección">
-            <Input maxLength={200} />
-          </Form.Item>
-          <Form.Item name="phone" label="Teléfono">
-            <Input maxLength={30} />
           </Form.Item>
           <Form.Item
             name="bookingInfoText"

@@ -12,7 +12,8 @@ test('crear cuenta, salir y volver a entrar', async ({ page }) => {
   await expect(page).toHaveURL(/\/cuenta$/);
   await expect(page.getByText('Confirmá tu mail')).toBeVisible();
 
-  await page.getByRole('button', { name: 'Salir' }).click();
+  await page.getByRole('button', { name: 'Menú de la cuenta' }).click();
+  await page.getByRole('menuitem', { name: 'Salir' }).click();
   await expect(page).toHaveURL(/\/$/);
 
   await page.goto('/entrar');

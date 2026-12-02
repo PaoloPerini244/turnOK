@@ -2,6 +2,7 @@ import { Alert, Button, Card, Flex, Popconfirm, Result, Spin, Tag, Typography } 
 import { Link, useSearchParams } from 'react-router';
 import { useBookingByToken, useCancelByToken } from '../../api/bookings.ts';
 import { statusLabels, whenLabel } from './format.ts';
+import { AppShell } from '../../components/app-shell.tsx';
 
 /** `/turnos/ver?token=`: ver, cancelar o agregar al calendario desde el mail, sin cuenta. */
 export function BookingTokenPage() {
@@ -12,15 +13,23 @@ export function BookingTokenPage() {
 
   if (!token || booking.isError) {
     return (
-      <Result
-        status="404"
-        title="Este enlace ya no sirve"
-        subTitle="Cada mail nuevo del turno trae un enlace nuevo. Buscá el último o entrá a tu cuenta."
-        extra={<Link to="/mis-turnos">Ir a mis turnos</Link>}
-      />
+      <AppShell>
+        <Result
+          status="404"
+          title="Este enlace ya no sirve"
+          subTitle="Cada mail nuevo del turno trae un enlace nuevo. Buscá el último o entrá a tu cuenta."
+          extra={<Link to="/mis-turnos">Ir a mis turnos</Link>}
+        />
+      </AppShell>
     );
   }
-  if (booking.isPending) return <Spin style={{ display: 'block', margin: '48px auto' }} />;
+  if (booking.isPending) {
+    return (
+      <AppShell>
+        <Spin style={{ display: 'block', margin: '48px auto' }} />
+      </AppShell>
+    );
+  }
 
   const b = booking.data;
   const status = statusLabels[b.status];
@@ -28,40 +37,42 @@ export function BookingTokenPage() {
   const late = new Date() > new Date(b.cancelDeadline);
 
   return (
-    <Flex vertical gap="middle" style={{ maxWidth: 560, margin: '48px auto', padding: 16 }}>
-      <Card title={b.business.name} extra={<Tag color={status.color}>{status.text}</Tag>}>
-        <Flex vertical gap="small">
-          <Typography.Text strong>
-            {b.serviceName} con {b.resourceName}
-          </Typography.Text>
-          <Typography.Text>{whenLabel(b.startsAt)}</Typography.Text>
-          {b.business.address && (
-            <Typography.Text type="secondary">{b.business.address}</Typography.Text>
-          )}
-          {cancel.isError && <Alert type="error" showIcon title={cancel.error.message} />}
-          {active && (
-            <Flex gap="small" wrap>
-              <Button href={`/api/v1/public/bookings/${encodeURIComponent(token)}/calendar.ics`}>
-                Agregar al calendario
-              </Button>
-              <Popconfirm
-                title="¿Cancelar el turno?"
-                description={
-                  late ? 'Ya pasó el plazo del negocio: queda registrada como tardía.' : undefined
-                }
-                okText="Cancelar turno"
-                cancelText="Volver"
-                onConfirm={() => cancel.mutate()}
-              >
-                <Button danger loading={cancel.isPending}>
-                  Cancelar
+    <AppShell maxWidth={560}>
+      <Flex vertical gap="middle">
+        <Card title={b.business.name} extra={<Tag color={status.color}>{status.text}</Tag>}>
+          <Flex vertical gap="small">
+            <Typography.Text strong>
+              {b.serviceName} con {b.resourceName}
+            </Typography.Text>
+            <Typography.Text>{whenLabel(b.startsAt)}</Typography.Text>
+            {b.business.address && (
+              <Typography.Text type="secondary">{b.business.address}</Typography.Text>
+            )}
+            {cancel.isError && <Alert type="error" showIcon title={cancel.error.message} />}
+            {active && (
+              <Flex gap="small" wrap>
+                <Button href={`/api/v1/public/bookings/${encodeURIComponent(token)}/calendar.ics`}>
+                  Agregar al calendario
                 </Button>
-              </Popconfirm>
-            </Flex>
-          )}
-        </Flex>
-      </Card>
-      <Link to={`/${b.business.slug}`}>Sacar otro turno en {b.business.name}</Link>
-    </Flex>
+                <Popconfirm
+                  title="¿Cancelar el turno?"
+                  description={
+                    late ? 'Ya pasó el plazo del negocio: queda registrada como tardía.' : undefined
+                  }
+                  okText="Cancelar turno"
+                  cancelText="Volver"
+                  onConfirm={() => cancel.mutate()}
+                >
+                  <Button danger loading={cancel.isPending}>
+                    Cancelar
+                  </Button>
+                </Popconfirm>
+              </Flex>
+            )}
+          </Flex>
+        </Card>
+        <Link to={`/${b.business.slug}`}>Sacar otro turno en {b.business.name}</Link>
+      </Flex>
+    </AppShell>
   );
 }

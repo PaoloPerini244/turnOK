@@ -10,24 +10,20 @@ import {
   App,
   Button,
   Card,
+  Col,
   Descriptions,
   Flex,
   Form,
   Input,
-  Layout,
   Modal,
+  Row,
   Spin,
   Typography,
 } from 'antd';
-import { Link, Navigate, useNavigate } from 'react-router';
-import {
-  useDeleteAccount,
-  useLogout,
-  useMe,
-  useResendVerification,
-  useUpdateMe,
-} from '../api/accounts.ts';
+import { Link, Navigate } from 'react-router';
+import { useDeleteAccount, useMe, useResendVerification, useUpdateMe } from '../api/accounts.ts';
 import { ApiError, showFieldErrors } from '../api/client.ts';
+import { PersonShell } from '../components/app-shell.tsx';
 import { zodRule } from '../forms.ts';
 import { useState } from 'react';
 
@@ -52,8 +48,6 @@ function Account({ user, businesses }: { user: User; businesses: Membership[] })
   const [form] = Form.useForm<UpdateMeInput>();
   const update = useUpdateMe();
   const resend = useResendVerification();
-  const logout = useLogout();
-  const navigate = useNavigate();
   const { message } = App.useApp();
 
   const onFinish = (values: UpdateMeInput) => {
@@ -66,105 +60,97 @@ function Account({ user, businesses }: { user: User; businesses: Membership[] })
   };
 
   return (
-    <Layout style={{ minHeight: '100vh' }}>
-      <Layout.Content style={{ padding: 16 }}>
-        <Flex vertical gap="middle" style={{ maxWidth: 560, margin: '0 auto' }}>
-          <Flex justify="space-between" align="center">
-            <Link to="/">
-              <Typography.Title level={3} style={{ margin: 0 }}>
-                turnOK
-              </Typography.Title>
-            </Link>
-            <Button onClick={() => void navigate('/mis-turnos')}>Mis turnos</Button>
-            <Button
-              loading={logout.isPending}
-              onClick={async () => {
-                await logout.mutateAsync();
-                // Recarga completa: no queda nada de la sesión en memoria ni en la caché. Con
-                // navigate + vaciar la caché, esta pantalla mandaba a «Entrar» antes de salir.
-                window.location.assign('/');
-              }}
-            >
-              Salir
-            </Button>
-          </Flex>
-
-          {!user.emailVerified && (
-            <Alert
-              type="warning"
-              showIcon
-              title="Confirmá tu mail"
-              description={`Te mandamos un enlace a ${user.email}. Lo necesitás para reservar turnos o crear tu negocio.`}
-              action={
-                <Button
-                  size="small"
-                  loading={resend.isPending}
-                  disabled={resend.isSuccess}
-                  onClick={() =>
-                    resend.mutate(undefined, {
-                      onSuccess: () => void message.success('Te mandamos otro mail'),
-                      onError: (error) => void message.error(error.message),
-                    })
-                  }
-                >
-                  {resend.isSuccess ? 'Enviado' : 'Reenviar'}
-                </Button>
-              }
-            />
-          )}
-
-          <Card title="Mis negocios" extra={<Link to="/negocios/nuevo">Crear un negocio</Link>}>
-            {businesses.length === 0 ? (
-              <Typography.Text type="secondary">
-                Todavía no tenés negocios. Creá el tuyo o aceptá una invitación.
-              </Typography.Text>
-            ) : (
-              <Flex vertical gap="small">
-                {businesses.map((b) => (
-                  <Link key={b.businessId} to={`/panel/${b.businessId}`}>
-                    {b.name} · {b.role === 'ADMIN' ? 'Administrador' : 'Empleado'}
-                  </Link>
-                ))}
-              </Flex>
-            )}
-          </Card>
-
-          <Card title="Mi cuenta">
-            <Descriptions
-              column={1}
-              items={[
-                { key: 'email', label: 'Mail', children: user.email },
-                {
-                  key: 'verified',
-                  label: 'Estado',
-                  children: user.emailVerified ? 'Mail confirmado' : 'Falta confirmar el mail',
-                },
-              ]}
-              style={{ marginBottom: 16 }}
-            />
-            <Form
-              form={form}
-              layout="vertical"
-              initialValues={{ name: user.name, phone: user.phone ?? '' }}
-              onFinish={onFinish}
-              requiredMark={false}
-            >
-              <Form.Item name="name" label="Nombre" rules={[zodRule(nameSchema)]}>
-                <Input autoComplete="name" />
-              </Form.Item>
-              <Form.Item name="phone" label="Teléfono (opcional)" rules={[zodRule(phoneSchema)]}>
-                <Input type="tel" autoComplete="tel" />
-              </Form.Item>
-              <Button type="primary" htmlType="submit" loading={update.isPending}>
-                Guardar
+    <PersonShell>
+      <Flex vertical gap="middle">
+        <Typography.Title level={2} style={{ margin: 0 }}>
+          Mi cuenta
+        </Typography.Title>
+        {!user.emailVerified && (
+          <Alert
+            type="warning"
+            showIcon
+            title="Confirmá tu mail"
+            description={`Te mandamos un enlace a ${user.email}. Lo necesitás para reservar turnos o crear tu negocio.`}
+            action={
+              <Button
+                size="small"
+                loading={resend.isPending}
+                disabled={resend.isSuccess}
+                onClick={() =>
+                  resend.mutate(undefined, {
+                    onSuccess: () => void message.success('Te mandamos otro mail'),
+                    onError: (error) => void message.error(error.message),
+                  })
+                }
+              >
+                {resend.isSuccess ? 'Enviado' : 'Reenviar'}
               </Button>
-            </Form>
-          </Card>
+            }
+          />
+        )}
 
-          <PrivacyCard />
-        </Flex>
-      </Layout.Content>
-    </Layout>
+        <Row gutter={[16, 16]}>
+          <Col xs={24} lg={14}>
+            <Flex vertical gap="middle">
+              <Card title="Mis negocios" extra={<Link to="/negocios/nuevo">Crear un negocio</Link>}>
+                {businesses.length === 0 ? (
+                  <Typography.Text type="secondary">
+                    Todavía no tenés negocios. Creá el tuyo o aceptá una invitación.
+                  </Typography.Text>
+                ) : (
+                  <Flex vertical gap="small">
+                    {businesses.map((b) => (
+                      <Link key={b.businessId} to={`/panel/${b.businessId}`}>
+                        {b.name} · {b.role === 'ADMIN' ? 'Administrador' : 'Empleado'}
+                      </Link>
+                    ))}
+                  </Flex>
+                )}
+              </Card>
+
+              <Card title="Mis datos personales">
+                <Descriptions
+                  column={1}
+                  items={[
+                    { key: 'email', label: 'Mail', children: user.email },
+                    {
+                      key: 'verified',
+                      label: 'Estado',
+                      children: user.emailVerified ? 'Mail confirmado' : 'Falta confirmar el mail',
+                    },
+                  ]}
+                  style={{ marginBottom: 16 }}
+                />
+                <Form
+                  form={form}
+                  layout="vertical"
+                  initialValues={{ name: user.name, phone: user.phone ?? '' }}
+                  onFinish={onFinish}
+                  requiredMark={false}
+                >
+                  <Form.Item name="name" label="Nombre" rules={[zodRule(nameSchema)]}>
+                    <Input autoComplete="name" />
+                  </Form.Item>
+                  <Form.Item
+                    name="phone"
+                    label="Teléfono (opcional)"
+                    rules={[zodRule(phoneSchema)]}
+                  >
+                    <Input type="tel" autoComplete="tel" />
+                  </Form.Item>
+                  <Button type="primary" htmlType="submit" loading={update.isPending}>
+                    Guardar
+                  </Button>
+                </Form>
+              </Card>
+            </Flex>
+          </Col>
+          <Col xs={24} lg={10}>
+            <PrivacyCard />
+          </Col>
+        </Row>
+      </Flex>
+    </PersonShell>
   );
 }
 
@@ -192,7 +178,7 @@ function PrivacyCard() {
   };
 
   return (
-    <Card title="Mis datos">
+    <Card title="Privacidad">
       <Flex vertical gap="middle" align="start">
         <Typography.Text>
           Podés descargar todo lo que turnOK guarda de vos: tu cuenta, tus turnos y tus fichas en
