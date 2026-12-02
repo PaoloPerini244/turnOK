@@ -1,8 +1,13 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   meSchema,
+  mfaChallengeSchema,
+  mfaSetupSchema,
+  mfaStatusSchema,
+  recoveryCodesSchema,
   type ForgotPasswordInput,
   type LoginInput,
+  type MfaDisableInput,
   type Me,
   type RegisterInput,
   type ResetPasswordInput,
@@ -51,9 +56,59 @@ export const useRegister = () =>
       apiRequest('/auth/register', { method: 'POST', body: input }),
   });
 
+/** Con segundo factor responde `{ mfaRequired: true }`: falta el código (`useLoginMfa`). */
 export const useLogin = () =>
   useSessionMutation((input: LoginInput) =>
-    apiRequest('/auth/login', { method: 'POST', body: input, schema: meSchema }),
+    apiRequest('/auth/login', {
+      method: 'POST',
+      body: input,
+      schema: meSchema.or(mfaChallengeSchema),
+    }),
+  );
+
+/** Segundo paso del login: código de la app o de recuperación. */
+export const useLoginMfa = () =>
+  useSessionMutation((code: string) =>
+    apiRequest('/auth/login/mfa', { method: 'POST', body: { code }, schema: meSchema }),
+  );
+
+const mfaKey = ['mfa'] as const;
+
+export const useMfaStatus = () =>
+  useQuery({ queryKey: mfaKey, queryFn: () => apiRequest('/me/mfa', { schema: mfaStatusSchema }) });
+
+/** Al activar o desactivar cambia `/me` y lo que se puede ver del panel: se recarga todo. */
+function useMfaMutation<Input, Output>(fn: (input: Input) => Promise<Output>) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: fn,
+    onSuccess: () => void queryClient.invalidateQueries(),
+  });
+}
+
+export const useMfaSetup = () =>
+  useMutation({
+    mutationFn: (password: string) =>
+      apiRequest('/me/mfa/setup', { method: 'POST', body: { password }, schema: mfaSetupSchema }),
+  });
+
+export const useMfaEnable = () =>
+  useMfaMutation((code: string) =>
+    apiRequest('/me/mfa/enable', { method: 'POST', body: { code }, schema: recoveryCodesSchema }),
+  );
+
+export const useMfaDisable = () =>
+  useMfaMutation((input: MfaDisableInput) =>
+    apiRequest('/me/mfa/disable', { method: 'POST', body: input }),
+  );
+
+export const useRegenerateRecoveryCodes = () =>
+  useMfaMutation((code: string) =>
+    apiRequest('/me/mfa/recovery-codes', {
+      method: 'POST',
+      body: { code },
+      schema: recoveryCodesSchema,
+    }),
   );
 
 /** Cierra la sesión; después la pantalla recarga la app en el inicio. */

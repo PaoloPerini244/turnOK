@@ -136,7 +136,9 @@ export function createAccountsService(deps: AccountsDeps) {
   const now = deps.now ?? (() => new Date());
   const hash = (token: string) => hashToken(token, tokenSecret);
   const box = createSecretBox(deps.mfaKey);
-  const hashRecovery = (code: string) => hash(`recovery|${normalizeRecoveryCode(code)}`);
+  // Con MFA_KEY y no con SESSION_SECRET: rotar el secreto de sesiones no borra los códigos.
+  const hashRecovery = (code: string) =>
+    hashToken(`recovery|${normalizeRecoveryCode(code)}`, deps.mfaKey);
   // Para que un mail inexistente tarde lo mismo que una contraseña equivocada.
   let dummyHash: Promise<string> | undefined;
 

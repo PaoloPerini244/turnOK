@@ -12,6 +12,7 @@ import {
   UsergroupAddOutlined,
 } from '@ant-design/icons';
 import { Alert, Flex, Spin } from 'antd';
+import { ApiError } from '../../api/client.ts';
 import type { ReactNode } from 'react';
 import { Link, Navigate, Outlet, useLocation, useNavigate, useParams } from 'react-router';
 import { useMe } from '../../api/accounts.ts';
@@ -72,11 +73,23 @@ export function PanelPage() {
   }
   if (!me.data) return <Navigate to={`/entrar?next=/panel/${businessId}`} replace />;
   if (business.isError) {
+    const needsMfa = business.error instanceof ApiError && business.error.code === 'MFA_REQUIRED';
     return (
       <AppShell maxWidth={560}>
         <Flex vertical gap="middle">
-          <Alert type="error" showIcon title={business.error.message} />
-          <Link to="/cuenta">Volver a mi cuenta</Link>
+          <Alert
+            type={needsMfa ? 'warning' : 'error'}
+            showIcon
+            title={business.error.message}
+            description={
+              needsMfa
+                ? 'Así, aunque alguien consiga tu contraseña, no puede entrar a tu negocio.'
+                : undefined
+            }
+          />
+          <Link to="/cuenta#seguridad">
+            {needsMfa ? 'Activar el segundo factor' : 'Volver a mi cuenta'}
+          </Link>
         </Flex>
       </AppShell>
     );

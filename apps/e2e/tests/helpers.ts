@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { createHmac, randomUUID } from 'node:crypto';
 import type { APIRequestContext, Page } from '@playwright/test';
 import pg from 'pg';
 
@@ -36,9 +36,60 @@ async function ok(res: Awaited<ReturnType<APIRequestContext['post']>>, what: str
   return res.json() as Promise<Record<string, unknown>>;
 }
 
+/** Secreto TOTP de cada cuenta con segundo factor (para que `login` complete el código). */
+const totpSecrets = new Map<string, string>();
+const lastSteps = new Map<string, number>();
+
+function totpAt(secret: string, step: number) {
+  const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+  let bits = '';
+  for (const char of secret) bits += alphabet.indexOf(char).toString(2).padStart(5, '0');
+  const key = Buffer.from((bits.match(/.{8}/g) ?? []).map((byte) => parseInt(byte, 2)));
+  const counter = Buffer.alloc(8);
+  counter.writeBigUInt64BE(BigInt(step));
+  const mac = createHmac('sha1', key).update(counter).digest();
+  const offset = (mac.at(-1) ?? 0) & 15;
+  return String((mac.readUInt32BE(offset) & 0x7fffffff) % 1_000_000).padStart(6, '0');
+}
+
+/**
+ * Código TOTP que todavía no se usó: la API acepta un paso de cada lado y rechaza repetir uno,
+ * así que si ya se usaron el actual y el siguiente, espera al próximo paso de 30 s.
+ */
+export async function totpCode(secret: string) {
+  const current = () => Math.floor(Date.now() / 30_000);
+  let step = Math.max(current(), (lastSteps.get(secret) ?? -1) + 1);
+  while (step > current() + 1) {
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+    step = Math.max(current(), (lastSteps.get(secret) ?? -1) + 1);
+  }
+  lastSteps.set(secret, step);
+  return totpAt(secret, step);
+}
+
+export function rememberTotp(email: string, secret: string) {
+  totpSecrets.set(email, secret);
+}
+
+/** Activa el segundo factor por la API (obligatorio para administrar un negocio). */
+export async function enableMfa(request: APIRequestContext, email: string) {
+  const setup = await ok(
+    await request.post('/api/v1/me/mfa/setup', { data: { password } }),
+    'mfa setup',
+  );
+  const secret = String(setup.secret);
+  await ok(
+    await request.post('/api/v1/me/mfa/enable', { data: { code: await totpCode(secret) } }),
+    'mfa enable',
+  );
+  rememberTotp(email, secret);
+  return secret;
+}
+
 /** Negocio con un servicio «Corte» de 30 min y un recurso «Ana» que atiende de 9 a 18 todos los días. */
 export async function bookableBusiness(request: APIRequestContext) {
   const owner = await account(request, 'Dueña E2E');
+  await enableMfa(request, owner.email);
   const slug = `e2e-${randomUUID().slice(0, 8)}`;
   const created = (await ok(
     await request.post('/api/v1/businesses', {
@@ -95,4 +146,9 @@ export async function login(page: Page, email: string) {
   await page.getByLabel('Mail').fill(email);
   await page.getByLabel('Contraseña').fill(password);
   await page.getByRole('button', { name: 'Entrar' }).click();
+  const secret = totpSecrets.get(email);
+  if (secret) {
+    await page.getByLabel('Código de la app').fill(await totpCode(secret));
+    await page.getByRole('button', { name: 'Verificar' }).click();
+  }
 }

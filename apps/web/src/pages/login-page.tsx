@@ -1,7 +1,9 @@
 import { demoPassword, demoUsers, emailSchema, type LoginInput } from '@turnok/shared';
-import { Alert, Button, Flex, Form, Input } from 'antd';
+import { Alert, Button, Flex, Form, Input, Typography } from 'antd';
+import { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
-import { useLogin } from '../api/accounts.ts';
+import { useLogin, useLoginMfa } from '../api/accounts.ts';
+import { ApiError } from '../api/client.ts';
 import { AuthCard } from '../components/auth-card.tsx';
 import { safeNext, zodRule } from '../forms.ts';
 
@@ -11,9 +13,26 @@ export function LoginPage() {
   const [params] = useSearchParams();
   const [form] = Form.useForm<LoginInput>();
 
+  const [needsCode, setNeedsCode] = useState(false);
+  const goNext = () => void navigate(safeNext(params.get('next')));
+
   const onFinish = (values: LoginInput) => {
-    login.mutate(values, { onSuccess: () => void navigate(safeNext(params.get('next'))) });
+    login.mutate(values, {
+      onSuccess: (data) => ('mfaRequired' in data ? setNeedsCode(true) : goNext()),
+    });
   };
+
+  if (needsCode) {
+    return (
+      <SecondFactor
+        onDone={goNext}
+        onRestart={() => {
+          login.reset();
+          setNeedsCode(false);
+        }}
+      />
+    );
+  }
 
   return (
     <AuthCard
@@ -68,6 +87,70 @@ export function LoginPage() {
         )}
         <Button type="primary" htmlType="submit" block loading={login.isPending}>
           Entrar
+        </Button>
+      </Form>
+    </AuthCard>
+  );
+}
+
+/** Segundo paso: código de la app o, si se perdió el celular, uno de recuperación. */
+function SecondFactor({ onDone, onRestart }: { onDone: () => void; onRestart: () => void }) {
+  const loginMfa = useLoginMfa();
+  const [recovery, setRecovery] = useState(false);
+  const [form] = Form.useForm<{ code: string }>();
+  // El desafío venció o se gastaron los intentos: hay que volver a poner la contraseña.
+  const expired = loginMfa.error instanceof ApiError && loginMfa.error.status === 400;
+
+  return (
+    <AuthCard title="Segundo factor">
+      <Form
+        form={form}
+        layout="vertical"
+        requiredMark={false}
+        onFinish={({ code }) => loginMfa.mutate(code, { onSuccess: onDone })}
+      >
+        <Typography.Paragraph>
+          {recovery
+            ? 'Escribí uno de los códigos de recuperación que guardaste al activar el segundo factor. Cada uno sirve una sola vez.'
+            : 'Abrí tu app autenticadora y escribí el código de 6 dígitos de turnOK.'}
+        </Typography.Paragraph>
+        <Form.Item
+          name="code"
+          label={recovery ? 'Código de recuperación' : 'Código de la app'}
+          rules={[{ required: true, message: 'Ingresá el código' }]}
+        >
+          {recovery ? (
+            <Input autoComplete="off" maxLength={20} />
+          ) : (
+            <Input inputMode="numeric" autoComplete="one-time-code" maxLength={6} />
+          )}
+        </Form.Item>
+        {loginMfa.error && (
+          <Form.Item>
+            <Alert type="error" showIcon title={loginMfa.error.message} />
+          </Form.Item>
+        )}
+        {expired ? (
+          <Button type="primary" block onClick={onRestart}>
+            Volver a entrar
+          </Button>
+        ) : (
+          <Button type="primary" htmlType="submit" block loading={loginMfa.isPending}>
+            Verificar
+          </Button>
+        )}
+        <Button
+          type="link"
+          block
+          style={{ marginTop: 8 }}
+          onClick={() => {
+            form.resetFields();
+            setRecovery(!recovery);
+          }}
+        >
+          {recovery
+            ? 'Usar el código de la app'
+            : 'Perdí el celular: usar un código de recuperación'}
         </Button>
       </Form>
     </AuthCard>
