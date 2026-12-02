@@ -4,6 +4,21 @@ export type ThemeMode = 'light' | 'dark';
 
 /** Verde azulado de turnOK: llega a contraste AA como texto sobre blanco y sobre la barra lateral. */
 export const BRAND = '#0f766e';
+/**
+ * El mismo verde para el modo noche, más claro: el de día no llega a AA sobre `#191919`. Ningún
+ * verde llega a AA a la vez como texto sobre el fondo oscuro y con texto blanco encima, así que en
+ * noche el texto sobre el color primario (botones, avatar, día elegido) va oscuro.
+ */
+export const BRAND_DARK = '#14b8a6';
+
+/** Dónde se guarda el modo elegido. `public/theme-init.js` usa la misma clave. */
+export const THEME_STORAGE_KEY = 'turnok-theme';
+
+/** El modo guardado si es válido; si no, el del sistema. */
+export function resolveThemeMode(stored: string | null, prefersDark: boolean): ThemeMode {
+  if (stored === 'light' || stored === 'dark') return stored;
+  return prefersDark ? 'dark' : 'light';
+}
 
 const FONT =
   "-apple-system, BlinkMacSystemFont, 'Segoe UI Variable', 'Segoe UI', Inter, Roboto, 'Helvetica Neue', Arial, sans-serif";
@@ -11,7 +26,7 @@ const FONT =
 /**
  * Tema de turnOK con la estética de Doctainer (estilo Notion y Linear): superficies lisas, barra
  * lateral gris, bordes suaves, header claro de 48 px y menú compacto. Los estilos se cambian acá,
- * con tokens, no con CSS. El modo noche llega en el Hito 9; los colores ya están por modo.
+ * con tokens, no con CSS. Los colores van por modo (día y noche).
  */
 export function buildTheme(mode: ThemeMode): ThemeConfig {
   const dark = mode === 'dark';
@@ -21,13 +36,16 @@ export function buildTheme(mode: ThemeMode): ThemeConfig {
   const hover = dark ? '#2c2c2c' : '#efefed';
   // Contraste AA (4.5:1) sobre la superficie y la barra lateral: los grises de antd no llegan.
   const muted = dark ? '#a3a3a3' : '#6b6a66';
+  const brand = dark ? BRAND_DARK : BRAND;
 
   return {
     algorithm: dark ? antdTheme.darkAlgorithm : antdTheme.defaultAlgorithm,
     token: {
-      colorPrimary: BRAND,
-      colorInfo: BRAND,
-      colorLink: BRAND,
+      colorPrimary: brand,
+      colorInfo: brand,
+      colorLink: brand,
+      // Texto sobre colores llenos (botón primario, día elegido, avatar): oscuro en noche.
+      colorTextLightSolid: dark ? surface : '#ffffff',
       colorBgLayout: surface,
       colorBgContainer: surface,
       colorBorderSecondary: border,
@@ -69,6 +87,8 @@ export function buildTheme(mode: ThemeMode): ThemeConfig {
       // El texto de «sin datos» de las tablas usa el gris de deshabilitado, que no llega a AA.
       Table: { colorTextDisabled: muted, headerBg: sidebar },
       Typography: { titleMarginBottom: 0 },
+      // El tooltip es gris oscuro también en noche: su texto sigue blanco.
+      Tooltip: { colorTextLightSolid: '#ffffff' },
     },
   };
 }
