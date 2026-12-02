@@ -2,8 +2,10 @@ import {
   CalendarOutlined,
   LogoutOutlined,
   MenuOutlined,
+  MoonOutlined,
   PlusOutlined,
   ShopOutlined,
+  SunOutlined,
   UserOutlined,
 } from '@ant-design/icons';
 import {
@@ -15,6 +17,7 @@ import {
   Grid,
   Layout,
   Menu,
+  Segmented,
   Typography,
   theme,
   type MenuProps,
@@ -22,6 +25,8 @@ import {
 import { useState, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
 import { useLogout, useMe } from '../api/accounts.ts';
+import { useThemeMode } from '../theme-mode.tsx';
+import type { ThemeMode } from '../theme.ts';
 
 type MenuItems = NonNullable<MenuProps['items']>;
 
@@ -112,6 +117,7 @@ export function AppShell({
             </Typography.Text>
           )}
         </Flex>
+        <ThemeSwitch />
         <UserMenu compact={isMobile} guestActions={guestActions} />
       </Layout.Header>
       <Layout hasSider={!!nav && !isMobile}>
@@ -147,6 +153,25 @@ export function AppShell({
         </Drawer>
       )}
     </Layout>
+  );
+}
+
+/** Sol y luna: modo día o noche. */
+function ThemeSwitch() {
+  const { mode, setMode } = useThemeMode();
+  return (
+    <Segmented<ThemeMode>
+      size="small"
+      aria-label="Modo de color"
+      value={mode}
+      onChange={setMode}
+      options={[
+        { value: 'light', icon: <SunOutlined aria-label="Modo día" />, tooltip: 'Modo día' },
+        { value: 'dark', icon: <MoonOutlined aria-label="Modo noche" />, tooltip: 'Modo noche' },
+      ]}
+      // A la derecha aunque no haya contexto (el Flex vacío no ocupa lugar).
+      style={{ flexShrink: 0, marginInlineStart: 'auto' }}
+    />
   );
 }
 
@@ -208,7 +233,7 @@ function UserMenu({ compact, guestActions }: { compact: boolean; guestActions: b
           <Avatar
             size={24}
             icon={<UserOutlined />}
-            style={{ background: token.colorPrimary, color: token.colorWhite }}
+            style={{ background: token.colorPrimary, color: token.colorTextLightSolid }}
           />
           {!compact && <span>{firstName}</span>}
         </Flex>

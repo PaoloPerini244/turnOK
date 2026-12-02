@@ -1,11 +1,9 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { App as AntApp, ConfigProvider } from 'antd';
-import esES from 'antd/locale/es_ES';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { RouterProvider } from 'react-router/dom';
 import { router } from './router.tsx';
-import { buildTheme } from './theme.ts';
+import { ThemeModeProvider } from './theme-mode.tsx';
 
 const queryClient = new QueryClient();
 
@@ -14,12 +12,10 @@ if (!root) throw new Error('Falta el elemento #root');
 
 createRoot(root).render(
   <StrictMode>
-    <ConfigProvider locale={esES} theme={buildTheme('light')}>
-      <AntApp>
-        <QueryClientProvider client={queryClient}>
-          <RouterProvider router={router} />
-        </QueryClientProvider>
-      </AntApp>
-    </ConfigProvider>
+    <ThemeModeProvider>
+      <QueryClientProvider client={queryClient}>
+        <RouterProvider router={router} />
+      </QueryClientProvider>
+    </ThemeModeProvider>
   </StrictMode>,
 );
