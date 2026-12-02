@@ -13,8 +13,8 @@ async function expectAccessible(page: Page) {
   expect(
     serious.map(
       (v) =>
-        `${v.id}: ${v.help} (${v.nodes
-          .map((n) => `${n.target.join(' ')} ${n.any[0]?.message ?? ''}`)
+        `${new URL(page.url()).pathname} ${v.id}: ${v.help} (${v.nodes
+          .map((n) => `${n.html.slice(0, 160)} ${n.any[0]?.message ?? ''}`)
           .join(', ')})`,
     ),
   ).toEqual([]);

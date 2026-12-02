@@ -78,12 +78,13 @@ function Account({ user, businesses }: { user: User; businesses: Membership[] })
             <Button onClick={() => void navigate('/mis-turnos')}>Mis turnos</Button>
             <Button
               loading={logout.isPending}
-              onClick={() =>
-                logout.mutate(undefined, {
-                  // Se olvida la sesión recién fuera de /cuenta (navigate puede ser asíncrono).
-                  onSuccess: () => void Promise.resolve(navigate('/')).then(logout.forget),
-                })
-              }
+              onClick={async () => {
+                // Con la promesa (no los callbacks de mutate, que no corren si la pantalla se
+                // desmonta): primero se sale de /cuenta y recién después se olvida la sesión.
+                await logout.mutateAsync();
+                await navigate('/');
+                logout.forget();
+              }}
             >
               Salir
             </Button>
@@ -176,21 +177,21 @@ function PrivacyCard() {
   const navigate = useNavigate();
   const { message } = App.useApp();
 
-  const onDelete = ({ password }: { password: string }) => {
-    remove.mutate(password, {
-      onSuccess: () => {
-        void message.success('Borramos tu cuenta');
-        void Promise.resolve(navigate('/')).then(remove.forget);
-      },
-      onError: (error) => {
-        if (error instanceof ApiError && error.code === 'FORBIDDEN') {
-          form.setFields([{ name: 'password', errors: [error.message] }]);
-        } else {
-          void message.error(error.message);
-          setOpen(false);
-        }
-      },
-    });
+  const onDelete = async ({ password }: { password: string }) => {
+    try {
+      await remove.mutateAsync(password);
+    } catch (error) {
+      if (error instanceof ApiError && error.code === 'FORBIDDEN') {
+        form.setFields([{ name: 'password', errors: [error.message] }]);
+      } else {
+        void message.error(error instanceof Error ? error.message : 'No se pudo borrar la cuenta');
+        setOpen(false);
+      }
+      return;
+    }
+    void message.success('Borramos tu cuenta');
+    await navigate('/');
+    remove.forget();
   };
 
   return (

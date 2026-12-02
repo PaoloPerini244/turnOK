@@ -15,6 +15,8 @@ export const theme: ThemeConfig = {
     fontFamily: "system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif",
   },
   components: {
+    // El texto de «sin datos» de las tablas usa el gris de deshabilitado, que no llega a AA.
+    Table: { colorTextDisabled: 'rgba(0, 0, 0, 0.62)' },
     Menu: { itemSelectedColor: '#0a4f4a', itemSelectedBg: '#e3f1ef' },
   },
 };
