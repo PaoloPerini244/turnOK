@@ -1,0 +1,176 @@
+import type { Invitation, InvitationInput, Member, MemberRole } from '@turnok/shared';
+import { Button, Card, Flex, Form, Input, Popconfirm, Select, Table, Tag, Typography } from 'antd';
+import dayjs from 'dayjs';
+import {
+  useBusinessActions,
+  useInvitations,
+  useMembers,
+  useResources,
+} from '../../api/businesses.ts';
+import { showFieldErrors } from '../../api/client.ts';
+import { usePanel, useNotify } from './panel-context.ts';
+
+const roleOptions: { value: MemberRole; label: string }[] = [
+  { value: 'ADMIN', label: 'Administrador' },
+  { value: 'STAFF', label: 'Empleado' },
+];
+const roleLabel = (role: MemberRole) => (role === 'ADMIN' ? 'Administrador' : 'Empleado');
+
+export function TeamSection() {
+  const { businessId } = usePanel();
+  const members = useMembers(businessId, true);
+  const invitations = useInvitations(businessId, true);
+  const resources = useResources(businessId);
+  const { invite, revokeInvitation, updateMember, archiveMember } = useBusinessActions(businessId);
+  const notify = useNotify();
+  const [form] = Form.useForm<InvitationInput>();
+
+  const resourceOptions = [
+    { value: '', label: 'Sin recurso' },
+    ...(resources.data?.data ?? [])
+      .filter((r) => !r.archivedAt)
+      .map((r) => ({ value: r.id, label: r.name })),
+  ];
+  const resourceName = (id: string | null) =>
+    resources.data?.data.find((r) => r.id === id)?.name ?? '—';
+
+  const onInvite = (values: InvitationInput) => {
+    invite.mutate(
+      { ...values, resourceId: values.resourceId || null },
+      {
+        onSuccess: () => {
+          form.resetFields();
+          notify.ok('Invitación enviada por mail')();
+        },
+        onError: (error) => {
+          if (!showFieldErrors(form, error)) notify.fail(error);
+        },
+      },
+    );
+  };
+
+  return (
+    <Flex vertical gap="middle">
+      <Typography.Title level={3}>Equipo</Typography.Title>
+      <Table<Member>
+        rowKey="userId"
+        loading={members.isPending}
+        dataSource={members.data?.data.filter((m) => !m.archivedAt)}
+        pagination={false}
+        scroll={{ x: true }}
+        columns={[
+          { title: 'Nombre', render: (_, m) => `${m.name} (${m.email})` },
+          {
+            title: 'Rol',
+            render: (_, m) => (
+              <Select
+                size="small"
+                value={m.role}
+                options={roleOptions}
+                onChange={(role) =>
+                  updateMember.mutate(
+                    { userId: m.userId, role },
+                    { onSuccess: notify.ok('Rol cambiado'), onError: notify.fail },
+                  )
+                }
+              />
+            ),
+          },
+          {
+            title: 'Recurso',
+            render: (_, m) => (
+              <Select
+                size="small"
+                style={{ minWidth: 140 }}
+                value={m.resourceId ?? ''}
+                options={resourceOptions}
+                onChange={(value) =>
+                  updateMember.mutate(
+                    { userId: m.userId, resourceId: value || null },
+                    { onSuccess: notify.ok('Recurso cambiado'), onError: notify.fail },
+                  )
+                }
+              />
+            ),
+          },
+          {
+            title: '',
+            render: (_, m) => (
+              <Popconfirm
+                title="¿Quitar a esta persona del negocio?"
+                onConfirm={() =>
+                  archiveMember.mutate(m.userId, {
+                    onSuccess: notify.ok('Persona quitada'),
+                    onError: notify.fail,
+                  })
+                }
+              >
+                <Button size="small" danger>
+                  Quitar
+                </Button>
+              </Popconfirm>
+            ),
+          },
+        ]}
+      />
+      <Card title="Invitar a alguien">
+        <Form
+          form={form}
+          layout="vertical"
+          onFinish={onInvite}
+          initialValues={{ role: 'STAFF', resourceId: '' }}
+        >
+          <Flex gap="middle" wrap align="end">
+            <Form.Item
+              name="email"
+              label="Mail"
+              rules={[{ required: true, type: 'email', message: 'Mail inválido' }]}
+            >
+              <Input style={{ minWidth: 240 }} />
+            </Form.Item>
+            <Form.Item name="role" label="Rol">
+              <Select options={roleOptions} style={{ minWidth: 140 }} />
+            </Form.Item>
+            <Form.Item name="resourceId" label="Recurso que atiende">
+              <Select options={resourceOptions} style={{ minWidth: 140 }} />
+            </Form.Item>
+            <Form.Item>
+              <Button type="primary" htmlType="submit" loading={invite.isPending}>
+                Invitar
+              </Button>
+            </Form.Item>
+          </Flex>
+        </Form>
+        <Table<Invitation>
+          rowKey="id"
+          size="small"
+          dataSource={invitations.data?.data}
+          pagination={false}
+          locale={{ emptyText: 'No hay invitaciones pendientes' }}
+          columns={[
+            { title: 'Mail', dataIndex: 'email' },
+            { title: 'Rol', render: (_, i) => <Tag>{roleLabel(i.role)}</Tag> },
+            { title: 'Recurso', render: (_, i) => resourceName(i.resourceId) },
+            { title: 'Vence', render: (_, i) => dayjs(i.expiresAt).format('DD/MM/YYYY') },
+            {
+              title: '',
+              render: (_, i) => (
+                <Button
+                  size="small"
+                  onClick={() =>
+                    revokeInvitation.mutate(i.id, {
+                      onSuccess: notify.ok('Invitación cancelada'),
+                      onError: notify.fail,
+                    })
+                  }
+                >
+                  Cancelar
+                </Button>
+              ),
+            },
+          ]}
+        />
+      </Card>
+    </Flex>
+  );
+}
