@@ -3,7 +3,7 @@ import type { Kysely } from 'kysely';
 import { createApp } from '../../src/app.ts';
 import { checkDatabase } from '../../src/db/database.ts';
 import type { Database } from '../../src/db/schema.ts';
-import type { AuthLimits } from '../../src/modules/accounts/routes.ts';
+import { defaultAuthLimits, type AuthLimits } from '../../src/modules/accounts/routes.ts';
 import { createAccountsService } from '../../src/modules/accounts/service.ts';
 import { createAvailabilityService } from '../../src/modules/availability/service.ts';
 import { createBusinessesService } from '../../src/modules/businesses/service.ts';
@@ -14,6 +14,11 @@ import type { JobQueue } from '../../src/modules/notifications/queue.ts';
 
 export const appUrl = 'http://localhost:5180';
 export const logger = pino({ level: 'silent' });
+
+/** Límites de intentos que no molestan a los tests (los reales se prueban en accounts.test). */
+export const relaxedLimits = Object.fromEntries(
+  Object.keys(defaultAuthLimits).map((key) => [key, { limit: 1000, windowMs: 60_000 }]),
+) as AuthLimits;
 
 /** La API entera con dependencias de prueba (mails en memoria, R2 en memoria). */
 export function buildTestApp(deps: {
@@ -38,7 +43,7 @@ export function buildTestApp(deps: {
     catalog: createCatalogService({ db }),
     availability: createAvailabilityService({ db }),
     appUrl,
-    authLimits: deps.authLimits,
+    authLimits: deps.authLimits ?? relaxedLimits,
     checkDatabase: () => checkDatabase(db),
   });
   return {

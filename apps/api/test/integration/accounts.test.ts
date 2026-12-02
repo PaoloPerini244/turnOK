@@ -3,10 +3,10 @@ import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createDatabase } from '../../src/db/database.ts';
 import { migrateToLatest } from '../../src/db/migrator.ts';
-import { defaultAuthLimits, type AuthLimits } from '../../src/modules/accounts/routes.ts';
+import type { AuthLimits } from '../../src/modules/accounts/routes.ts';
 import { createMemoryMailSender } from '../../src/modules/notifications/mail.ts';
 import { createJobQueue, type JobQueue } from '../../src/modules/notifications/queue.ts';
-import { buildTestApp, logger } from './harness.ts';
+import { buildTestApp, logger, relaxedLimits } from './harness.ts';
 
 // Corre en GitHub Actions contra el Postgres temporal del job (nunca contra Neon).
 const url = process.env.DATABASE_URL_DIRECT ?? process.env.DATABASE_URL;
@@ -17,11 +17,8 @@ const mails = createMemoryMailSender();
 const leakedPassword = 'contraseña filtrada';
 let queue: JobQueue;
 
-const relaxed = Object.fromEntries(
-  Object.keys(defaultAuthLimits).map((key) => [key, { limit: 1000, windowMs: 60_000 }]),
-) as AuthLimits;
 
-function buildApp(authLimits: AuthLimits = relaxed) {
+function buildApp(authLimits: AuthLimits = relaxedLimits) {
   return buildTestApp({
     db,
     queue,
@@ -177,7 +174,7 @@ describe('entrar y salir', () => {
   });
 
   it('limita los intentos de login por cuenta', async () => {
-    const limited = buildApp({ ...relaxed, loginPerAccount: { limit: 2, windowMs: 60_000 } }).app;
+    const limited = buildApp({ ...relaxedLimits, loginPerAccount: { limit: 2, windowMs: 60_000 } }).app;
     const email = newEmail();
     const attempt = () => request(limited).post('/api/v1/auth/login').send({ email, password });
     expect((await attempt()).status).toBe(401);
