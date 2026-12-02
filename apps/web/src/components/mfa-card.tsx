@@ -90,7 +90,9 @@ function EnableFlow({ onCodes }: { onCodes: (codes: string[]) => void }) {
       <Typography.Text>
         1. Escaneá el código con tu app autenticadora (Google Authenticator, 1Password, Authy…).
       </Typography.Text>
-      <QRCode value={setup.data.uri} type="svg" bgColor="#fff" color="#000" marginSize={2} />
+      <div role="img" aria-label="Código QR para cargar turnOK en la app autenticadora">
+        <QRCode value={setup.data.uri} bgColor="#fff" color="#000" marginSize={2} />
+      </div>
       <Typography.Text>
         ¿No podés escanear? Cargá esta clave a mano:{' '}
         <Typography.Text code copyable>
