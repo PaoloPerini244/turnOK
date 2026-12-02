@@ -6,6 +6,9 @@ import { createApp } from '../../src/app.ts';
 import { checkDatabase, createDatabase } from '../../src/db/database.ts';
 import { migrateToLatest } from '../../src/db/migrator.ts';
 import type { AccountsService } from '../../src/modules/accounts/service.ts';
+import type { AvailabilityService } from '../../src/modules/availability/service.ts';
+import type { BusinessesService } from '../../src/modules/businesses/service.ts';
+import type { CatalogService } from '../../src/modules/catalog/service.ts';
 
 // Corre en GitHub Actions contra el Postgres temporal del job (nunca contra Neon).
 const url = process.env.DATABASE_URL_DIRECT ?? process.env.DATABASE_URL;
@@ -37,6 +40,9 @@ describe('base de datos', () => {
   it('GET /api/v1/health/ready responde OK con la base conectada', async () => {
     const app = createApp({
       accounts: {} as AccountsService,
+      businesses: {} as BusinessesService,
+      catalog: {} as CatalogService,
+      availability: {} as AvailabilityService,
       appUrl: 'http://localhost:5180',
       logger: pino({ level: 'silent' }),
       checkDatabase: () => checkDatabase(db),

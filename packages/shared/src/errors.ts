@@ -9,6 +9,10 @@ export const errorCodes = [
   'CONFLICT',
   'RATE_LIMITED',
   'NOT_READY',
+  'EMAIL_NOT_VERIFIED',
+  'SLUG_TAKEN',
+  'HAS_FUTURE_BOOKINGS',
+  'LAST_ADMIN',
   'INTERNAL_ERROR',
 ] as const;
 

@@ -41,8 +41,170 @@ export interface EmailTokensTable {
   created_at: DefaultTimestamp;
 }
 
+export interface BusinessesTable {
+  id: Generated<string>;
+  slug: string;
+  name: string;
+  description: string | null;
+  address: string | null;
+  phone: string | null;
+  timezone: Generated<string>;
+  currency: Generated<string>;
+  booking_info_text: string | null;
+  photo_file_id: string | null;
+  archived_at: Timestamp | null;
+  created_at: DefaultTimestamp;
+  updated_at: DefaultTimestamp;
+}
+
+export type FileKind = 'business_photo' | 'receipt';
+export type FileStatus = 'pending' | 'uploaded' | 'ready';
+
+export interface FilesTable {
+  id: Generated<string>;
+  business_id: string;
+  uploaded_by: string | null;
+  kind: FileKind;
+  storage_key: string;
+  content_type: string;
+  size_bytes: number;
+  status: Generated<FileStatus>;
+  created_at: DefaultTimestamp;
+}
+
+export type PaymentMode = 'none' | 'deposit' | 'full';
+export type DepositKind = 'amount' | 'percent';
+
+export interface BusinessSettingsTable {
+  business_id: string;
+  min_notice_minutes: Generated<number>;
+  max_advance_days: Generated<number>;
+  slot_interval_minutes: Generated<number>;
+  cancel_min_hours: Generated<number>;
+  max_active_bookings_per_customer: Generated<number>;
+  payment_mode: Generated<PaymentMode>;
+  deposit_kind: DepositKind | null;
+  /** bigint: pg lo devuelve como texto. */
+  deposit_value: ColumnType<string | null, number | null, number | null>;
+  deposit_policy_text: string | null;
+  payment_window_minutes: Generated<number>;
+  transfer_alias: string | null;
+  transfer_cbu: string | null;
+  transfer_holder: string | null;
+  updated_at: DefaultTimestamp;
+}
+
+export interface BusinessSlugHistoryTable {
+  old_slug: string;
+  business_id: string;
+  changed_at: DefaultTimestamp;
+}
+
+export type MemberRole = 'admin' | 'staff';
+
+export interface BusinessMembersTable {
+  business_id: string;
+  user_id: string;
+  role: MemberRole;
+  resource_id: string | null;
+  archived_at: Timestamp | null;
+  created_at: DefaultTimestamp;
+}
+
+export interface InvitationsTable {
+  id: Generated<string>;
+  business_id: string;
+  email: string;
+  role: MemberRole;
+  resource_id: string | null;
+  token_hash: string | null;
+  invited_by: string | null;
+  expires_at: Timestamp;
+  accepted_at: Timestamp | null;
+  created_at: DefaultTimestamp;
+}
+
+export interface ServicesTable {
+  id: Generated<string>;
+  business_id: string;
+  name: string;
+  description: string | null;
+  duration_minutes: number;
+  buffer_before_minutes: Generated<number>;
+  buffer_after_minutes: Generated<number>;
+  /** bigint: pg lo devuelve como texto. */
+  price_cents: ColumnType<string, number | undefined, number>;
+  position: Generated<number>;
+  archived_at: Timestamp | null;
+  created_at: DefaultTimestamp;
+  updated_at: DefaultTimestamp;
+}
+
+export interface ResourcesTable {
+  id: Generated<string>;
+  business_id: string;
+  name: string;
+  position: Generated<number>;
+  archived_at: Timestamp | null;
+  created_at: DefaultTimestamp;
+  updated_at: DefaultTimestamp;
+}
+
+export interface ResourceServicesTable {
+  business_id: string;
+  resource_id: string;
+  service_id: string;
+}
+
+export interface AvailabilityRulesTable {
+  id: Generated<string>;
+  business_id: string;
+  resource_id: string;
+  weekday: number;
+  /** `time`: pg lo devuelve como `HH:MM:SS`. */
+  start_time: string;
+  end_time: string;
+}
+
+export interface TimeOffTable {
+  id: Generated<string>;
+  business_id: string;
+  resource_id: string | null;
+  starts_at: Timestamp;
+  ends_at: Timestamp;
+  reason: string | null;
+  created_at: DefaultTimestamp;
+}
+
+export type CustomFieldType = 'text' | 'number' | 'select' | 'date';
+
+export interface CustomFieldsTable {
+  id: Generated<string>;
+  business_id: string;
+  label: string;
+  type: CustomFieldType;
+  options: ColumnType<string[] | null, string | null, string | null>;
+  required: Generated<boolean>;
+  position: Generated<number>;
+  archived_at: Timestamp | null;
+  created_at: DefaultTimestamp;
+  updated_at: DefaultTimestamp;
+}
+
 export interface Database {
   users: UsersTable;
   sessions: SessionsTable;
   email_tokens: EmailTokensTable;
+  businesses: BusinessesTable;
+  files: FilesTable;
+  business_settings: BusinessSettingsTable;
+  business_slug_history: BusinessSlugHistoryTable;
+  business_members: BusinessMembersTable;
+  invitations: InvitationsTable;
+  services: ServicesTable;
+  resources: ResourcesTable;
+  resource_services: ResourceServicesTable;
+  availability_rules: AvailabilityRulesTable;
+  time_off: TimeOffTable;
+  custom_fields: CustomFieldsTable;
 }

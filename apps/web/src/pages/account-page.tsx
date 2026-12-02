@@ -1,4 +1,10 @@
-import { nameSchema, phoneSchema, type UpdateMeInput, type User } from '@turnok/shared';
+import {
+  nameSchema,
+  phoneSchema,
+  type Membership,
+  type UpdateMeInput,
+  type User,
+} from '@turnok/shared';
 import {
   Alert,
   App,
@@ -31,10 +37,10 @@ export function AccountPage() {
     return <Alert type="error" showIcon title={me.error.message} style={{ margin: 16 }} />;
   }
   if (!me.data) return <Navigate to="/entrar?next=/cuenta" replace />;
-  return <Account user={me.data.user} />;
+  return <Account user={me.data.user} businesses={me.data.businesses} />;
 }
 
-function Account({ user }: { user: User }) {
+function Account({ user, businesses }: { user: User; businesses: Membership[] }) {
   const [form] = Form.useForm<UpdateMeInput>();
   const update = useUpdateMe();
   const resend = useResendVerification();
@@ -92,6 +98,22 @@ function Account({ user }: { user: User }) {
               }
             />
           )}
+
+          <Card title="Mis negocios" extra={<Link to="/negocios/nuevo">Crear un negocio</Link>}>
+            {businesses.length === 0 ? (
+              <Typography.Text type="secondary">
+                Todavía no tenés negocios. Creá el tuyo o aceptá una invitación.
+              </Typography.Text>
+            ) : (
+              <Flex vertical gap="small">
+                {businesses.map((b) => (
+                  <Link key={b.businessId} to={`/panel/${b.businessId}`}>
+                    {b.name} · {b.role === 'ADMIN' ? 'Administrador' : 'Empleado'}
+                  </Link>
+                ))}
+              </Flex>
+            )}
+          </Card>
 
           <Card title="Mi cuenta">
             <Descriptions
