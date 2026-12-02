@@ -3,3 +3,6 @@ CRON_SECRET=
 # Opcional: aviso tras 2 fallas seguidas (por ejemplo, https://ntfy.sh/<tema-privado>).
 ALERT_WEBHOOK_URL=
 ALERT_EMAIL=
+
+# En local, la API de la PC (en producción, la de wrangler.jsonc).
+API_URL=http://localhost:3100

@@ -29,8 +29,10 @@ describe('loadConfig', () => {
     );
   });
 
-  it('en producción exige mail y R2', () => {
-    expect(() => loadConfig({ ...base, NODE_ENV: 'production' })).toThrow(/SMTP_USER[\s\S]*R2_/);
+  it('en producción exige el secreto del proxy, mail y R2', () => {
+    expect(() => loadConfig({ ...base, NODE_ENV: 'production' })).toThrow(
+      /PROXY_SECRET[\s\S]*SMTP_USER[\s\S]*R2_/,
+    );
   });
 
   it('falla cerrado: https exige producción y producción exige Gmail', () => {

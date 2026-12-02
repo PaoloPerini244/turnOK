@@ -1,0 +1,49 @@
+name: Ensayo de restauración
+
+# Restaura el último backup de R2 en una branch nueva de Neon, comprueba los datos y la borra.
+# A mano antes de lanzar y después cada tanto (🚀 Deploy › Backups).
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  restore:
+    name: Restaurar el último backup en una branch
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: production
+    env:
+      NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
+      NEON_PROJECT_ID: ${{ vars.NEON_PROJECT_ID }}
+      BRANCH: restore-drill-${{ github.run_id }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Cliente de Postgres 18
+        run: scripts/install-pg-client.sh
+      - name: Bajar el último backup
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_BACKUP_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_BACKUP_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: auto
+          R2_ENDPOINT: https://${{ secrets.CLOUDFLARE_ACCOUNT_ID }}.r2.cloudflarestorage.com
+          BUCKET: ${{ vars.R2_BUCKET_BACKUPS }}
+        run: |
+          key=$(aws s3api list-objects-v2 --bucket "$BUCKET" --prefix backups/ --endpoint-url "$R2_ENDPOINT" \
+            --query 'sort_by(Contents, &LastModified)[-1].Key' --output text)
+          echo "Último backup: $key"
+          aws s3 cp "s3://$BUCKET/$key" backup.dump --endpoint-url "$R2_ENDPOINT"
+      - name: Branch vacía y restauración
+        run: |
+          neon=(npx --yes neonctl@2 --project-id "$NEON_PROJECT_ID")
+          "${neon[@]}" branches create --name "$BRANCH" --parent main > /dev/null
+          url=$("${neon[@]}" connection-string "$BRANCH")
+          pg_restore --clean --if-exists --no-owner --no-privileges --dbname="$url" backup.dump
+          users=$(psql "$url" -Atc 'select count(*) from users')
+          demo=$(psql "$url" -Atc "select count(*) from businesses where slug = 'peluqueria-demo'")
+          echo "Usuarios restaurados: $users · negocio de la demo: $demo"
+          test "$users" -gt 0 && test "$demo" -eq 1
+      - name: Borrar la branch del ensayo
+        if: always()
+        run: npx --yes neonctl@2 --project-id "$NEON_PROJECT_ID" branches delete "$BRANCH" || true

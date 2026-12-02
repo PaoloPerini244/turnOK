@@ -1,5 +1,5 @@
-import { emailSchema, type LoginInput } from '@turnok/shared';
-import { Alert, Button, Form, Input } from 'antd';
+import { demoPassword, demoUsers, emailSchema, type LoginInput } from '@turnok/shared';
+import { Alert, Button, Flex, Form, Input } from 'antd';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { useLogin } from '../api/accounts.ts';
 import { AuthCard } from '../components/auth-card.tsx';
@@ -9,6 +9,7 @@ export function LoginPage() {
   const login = useLogin();
   const navigate = useNavigate();
   const [params] = useSearchParams();
+  const [form] = Form.useForm<LoginInput>();
 
   const onFinish = (values: LoginInput) => {
     login.mutate(values, { onSuccess: () => void navigate(safeNext(params.get('next'))) });
@@ -23,7 +24,27 @@ export function LoginPage() {
         </>
       }
     >
-      <Form layout="vertical" onFinish={onFinish} requiredMark={false}>
+      {import.meta.env.VITE_DEMO === 'true' && (
+        <Alert
+          type="info"
+          style={{ marginBottom: 16 }}
+          title="Demo: entrá con un usuario de prueba"
+          description={
+            <Flex gap={8} wrap>
+              {demoUsers.map((user) => (
+                <Button
+                  key={user.email}
+                  size="small"
+                  onClick={() => form.setFieldsValue({ email: user.email, password: demoPassword })}
+                >
+                  {user.role}
+                </Button>
+              ))}
+            </Flex>
+          }
+        />
+      )}
+      <Form form={form} layout="vertical" onFinish={onFinish} requiredMark={false}>
         <Form.Item name="email" label="Mail" rules={[zodRule(emailSchema)]}>
           <Input type="email" autoComplete="email" />
         </Form.Item>

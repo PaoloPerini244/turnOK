@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { readCookie } from './cookies.ts';
 import { errorHandler } from './errors.ts';
 import { originCheck } from './origin-check.ts';
+import { proxyGate } from './proxy-gate.ts';
 
 describe('readCookie', () => {
   it('encuentra la cookie pedida entre varias', () => {
@@ -47,5 +48,42 @@ describe('originCheck', () => {
   it('no mira los GET', async () => {
     const res = await request(app).get('/x').set('Origin', 'https://malo.example');
     expect(res.status).toBe(204);
+  });
+});
+
+describe('proxyGate', () => {
+  const secret = 'x'.repeat(32);
+  const app = express();
+  app.use((req, _res, next) => {
+    (req as { id?: string }).id = 'test';
+    next();
+  });
+  app.use(proxyGate(secret));
+  app.get('/ip', (req, res) => {
+    res.json({ ip: req.ip });
+  });
+  app.use(errorHandler);
+
+  it('rechaza el acceso directo, sin el secreto o con otro', async () => {
+    await request(app).get('/ip').expect(403);
+    await request(app).get('/ip').set('X-Proxy-Secret', 'y'.repeat(32)).expect(403);
+  });
+
+  it('con el secreto, toma la IP del cliente que manda el proxy', async () => {
+    const res = await request(app)
+      .get('/ip')
+      .set('X-Proxy-Secret', secret)
+      .set('X-Client-IP', '203.0.113.7')
+      .expect(200);
+    expect(res.body).toEqual({ ip: '203.0.113.7' });
+  });
+
+  it('ignora una IP con formato inválido', async () => {
+    const res = await request(app)
+      .get('/ip')
+      .set('X-Proxy-Secret', secret)
+      .set('X-Client-IP', 'no es una ip')
+      .expect(200);
+    expect(res.body.ip).not.toBe('no es una ip');
   });
 });

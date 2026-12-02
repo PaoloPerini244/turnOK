@@ -1,0 +1,61 @@
+name: Nocturno
+
+# 03:00 de Buenos Aires: backup de producción a R2 y, después, reinicio de la demo.
+on:
+  schedule:
+    - cron: '0 6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nightly
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    name: pg_dump a R2 (14 días)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: production
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Cliente de Postgres 18
+        run: scripts/install-pg-client.sh
+      - name: Backup y retención
+        env:
+          DATABASE_URL_DIRECT: ${{ secrets.DATABASE_URL_DIRECT }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_BACKUP_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_BACKUP_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: auto
+          R2_ENDPOINT: https://${{ secrets.CLOUDFLARE_ACCOUNT_ID }}.r2.cloudflarestorage.com
+          BUCKET: ${{ vars.R2_BUCKET_BACKUPS }}
+        run: |
+          file="turnok-$(date -u +%Y-%m-%dT%H%MZ).dump"
+          pg_dump --format=custom --no-owner --no-privileges --file="$file" "$DATABASE_URL_DIRECT"
+          aws s3 cp "$file" "s3://$BUCKET/backups/$file" --endpoint-url "$R2_ENDPOINT"
+          cutoff=$(date -u -d '14 days ago' +%Y-%m-%dT%H:%M:%SZ)
+          aws s3api list-objects-v2 --bucket "$BUCKET" --prefix backups/ --endpoint-url "$R2_ENDPOINT" \
+            --query "Contents[?LastModified<'$cutoff'].Key" --output text \
+            | tr '\t' '\n' | grep -v '^None$' | grep . | while read -r key; do
+                aws s3 rm "s3://$BUCKET/$key" --endpoint-url "$R2_ENDPOINT"
+              done || true
+
+  demo:
+    name: Reinicio de la demo
+    needs: backup
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: production
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile --filter @turnok/api...
+      - run: pnpm db:seed
+        env:
+          DATABASE_URL_DIRECT: ${{ secrets.DATABASE_URL_DIRECT }}
