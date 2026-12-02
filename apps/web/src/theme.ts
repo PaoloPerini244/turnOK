@@ -15,6 +15,6 @@ export const theme: ThemeConfig = {
     fontFamily: "system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif",
   },
   components: {
-    Menu: { itemSelectedColor: '#0a4f4a' },
+    Menu: { itemSelectedColor: '#0a4f4a', itemSelectedBg: '#e3f1ef' },
   },
 };

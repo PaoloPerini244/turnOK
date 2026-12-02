@@ -23,5 +23,5 @@ test('crear cuenta, salir y volver a entrar', async ({ page }) => {
 
   await login(page, email);
   await expect(page).toHaveURL(/\/cuenta$/);
-  await expect(page.getByText(email)).toBeVisible();
+  await expect(page.getByText(email).first()).toBeVisible();
 });

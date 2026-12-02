@@ -80,10 +80,8 @@ function Account({ user, businesses }: { user: User; businesses: Membership[] })
               loading={logout.isPending}
               onClick={() =>
                 logout.mutate(undefined, {
-                  onSuccess: () => {
-                    void navigate('/');
-                    logout.forget();
-                  },
+                  // Se olvida la sesión recién fuera de /cuenta (navigate puede ser asíncrono).
+                  onSuccess: () => void Promise.resolve(navigate('/')).then(logout.forget),
                 })
               }
             >
@@ -182,8 +180,7 @@ function PrivacyCard() {
     remove.mutate(password, {
       onSuccess: () => {
         void message.success('Borramos tu cuenta');
-        void navigate('/');
-        remove.forget();
+        void Promise.resolve(navigate('/')).then(remove.forget);
       },
       onError: (error) => {
         if (error instanceof ApiError && error.code === 'FORBIDDEN') {
