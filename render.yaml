@@ -40,15 +40,17 @@ services:
         sync: false
       - key: MAIL_FROM
         sync: false
-      - key: R2_ACCOUNT_ID
+      - key: S3_ENDPOINT
+        value: https://br-soft-cloud-bcxfs8ax.storage.c-16.us-east-1.aws.neon.tech
+      - key: S3_REGION
+        value: us-east-1
+      - key: S3_ACCESS_KEY_ID
         sync: false
-      - key: R2_ACCESS_KEY_ID
+      - key: S3_SECRET_ACCESS_KEY
         sync: false
-      - key: R2_SECRET_ACCESS_KEY
-        sync: false
-      - key: R2_BUCKET_PUBLIC
+      - key: S3_BUCKET_PUBLIC
         value: turnok-public
-      - key: R2_BUCKET_PRIVATE
+      - key: S3_BUCKET_PRIVATE
         value: turnok-private
-      - key: R2_PUBLIC_BASE_URL
-        sync: false
+      - key: S3_PUBLIC_BASE_URL
+        value: https://br-soft-cloud-bcxfs8ax.storage.c-16.us-east-1.aws.neon.tech/turnok-public

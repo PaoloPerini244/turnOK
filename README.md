@@ -46,7 +46,7 @@ Los datos de la demo se reinician cada noche y los mails a `@demo.turnok` no se 
 | Base de datos | PostgreSQL en Neon, con Kysely y sus migraciones                     |
 | Validación    | Zod, con esquemas compartidos entre front y back (`packages/shared`) |
 | Calidad       | ESLint, Prettier, Vitest, Supertest, Playwright + axe y Semgrep      |
-| Hosting       | Cloudflare Pages + Worker, Render, Neon y R2 (planes gratis)         |
+| Hosting       | Cloudflare Pages + Worker, Render, Neon (base y archivos) (planes gratis)         |
 
 ## Estructura
 

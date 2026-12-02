@@ -8,13 +8,14 @@ const optional = z
 
 const secret = z.string().min(32, 'tiene que tener 32 caracteres o más');
 
-const r2Keys = [
-  'R2_ACCOUNT_ID',
-  'R2_ACCESS_KEY_ID',
-  'R2_SECRET_ACCESS_KEY',
-  'R2_BUCKET_PUBLIC',
-  'R2_BUCKET_PRIVATE',
-  'R2_PUBLIC_BASE_URL',
+const s3Keys = [
+  'S3_ENDPOINT',
+  'S3_REGION',
+  'S3_ACCESS_KEY_ID',
+  'S3_SECRET_ACCESS_KEY',
+  'S3_BUCKET_PUBLIC',
+  'S3_BUCKET_PRIVATE',
+  'S3_PUBLIC_BASE_URL',
 ] as const;
 
 const envSchema = z
@@ -35,16 +36,17 @@ const envSchema = z
     SMTP_USER: optional,
     SMTP_PASS: optional,
     MAIL_FROM: z.string().min(1).default('turnOK <no-reply@turnok.local>'),
-    R2_ACCOUNT_ID: optional,
-    R2_ACCESS_KEY_ID: optional,
-    R2_SECRET_ACCESS_KEY: optional,
-    R2_BUCKET_PUBLIC: optional,
-    R2_BUCKET_PRIVATE: optional,
-    R2_PUBLIC_BASE_URL: optional.pipe(z.url({ protocol: /^https$/ }).optional()),
+    S3_ENDPOINT: optional.pipe(z.url({ protocol: /^https$/ }).optional()),
+    S3_REGION: optional,
+    S3_ACCESS_KEY_ID: optional,
+    S3_SECRET_ACCESS_KEY: optional,
+    S3_BUCKET_PUBLIC: optional,
+    S3_BUCKET_PRIVATE: optional,
+    S3_PUBLIC_BASE_URL: optional.pipe(z.url({ protocol: /^https$/ }).optional()),
   })
   .superRefine((env, ctx) => {
     // Fallar cerrado: una APP_URL con https es un ambiente público y tiene que correr como
-    // producción (si no, los mails con enlaces irían al log y R2 sería opcional).
+    // producción (si no, los mails con enlaces irían al log y el almacenamiento sería opcional).
     if (new URL(env.APP_URL).protocol === 'https:' && env.NODE_ENV !== 'production') {
       ctx.addIssue({
         code: 'custom',
@@ -67,10 +69,10 @@ const envSchema = z
         if (!env[key]) ctx.addIssue({ code: 'custom', path: [key], message: 'es obligatoria' });
       }
     }
-    // R2 es opcional en desarrollo hasta que existan las subidas; en producción, obligatorio.
-    const r2Set = r2Keys.filter((key) => env[key]);
-    if (env.NODE_ENV === 'production' || r2Set.length > 0) {
-      for (const key of r2Keys) {
+    // El almacenamiento (S3) es opcional en desarrollo hasta que existan las subidas; en producción, obligatorio.
+    const s3Set = s3Keys.filter((key) => env[key]);
+    if (env.NODE_ENV === 'production' || s3Set.length > 0) {
+      for (const key of s3Keys) {
         if (!env[key]) ctx.addIssue({ code: 'custom', path: [key], message: 'es obligatoria' });
       }
     }

@@ -85,7 +85,7 @@ describe('API base', () => {
         ...noAccounts,
         logger,
         checkDatabase: up,
-        publicFilesUrl: 'https://pub-123.r2.dev',
+        publicFilesUrl: 'https://br-x.storage.c-1.us-east-1.aws.neon.tech/turnok-public',
       }),
     ).get('/api/v1/health/live');
     expect(res.headers['x-powered-by']).toBeUndefined();
@@ -93,7 +93,7 @@ describe('API base', () => {
     expect(res.headers['referrer-policy']).toBe('strict-origin-when-cross-origin');
     expect(res.headers['content-security-policy']).toContain("frame-ancestors 'none'");
     expect(res.headers['content-security-policy']).toContain(
-      "img-src 'self' https://pub-123.r2.dev",
+      "img-src 'self' https://br-x.storage.c-1.us-east-1.aws.neon.tech",
     );
   });
 
@@ -133,7 +133,9 @@ describe('API base', () => {
       logger,
       checkDatabase: up,
       ...noAccounts,
-      files: { purgeOrphans: () => Promise.reject(new Error('R2 caído')) } as FilesCleanup,
+      files: {
+        purgeOrphans: () => Promise.reject(new Error('almacenamiento caído')),
+      } as FilesCleanup,
     });
     const res = await request(app)
       .post('/api/v1/internal/cron')

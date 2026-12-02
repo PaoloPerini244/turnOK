@@ -34,12 +34,11 @@ PROXY_SECRET=$(openssl rand -base64 33 | tr -d '\n')
 MAIL_FROM="turnOK <COMPLETAR@gmail.com>"
 SMTP_USER=COMPLETAR@gmail.com
 SMTP_PASS=COMPLETAR_contraseña_de_aplicación
-R2_ACCOUNT_ID=$CLOUDFLARE_ACCOUNT_ID
-R2_ACCESS_KEY_ID=COMPLETAR
-R2_SECRET_ACCESS_KEY=COMPLETAR
-R2_PUBLIC_BASE_URL=COMPLETAR_https://pub-xxxx.r2.dev
+# Credencial de Neon «turnok-api» (proyecto turnok-prod › Settings › Credentials, storage:read y write).
+S3_ACCESS_KEY_ID=COMPLETAR_nak_live_…
+S3_SECRET_ACCESS_KEY=COMPLETAR_nsk_live_…
 EOF
-  echo "✔ $ENV_FILE creado (completá Gmail y R2 antes de pegarlo en Render)"
+  echo "✔ $ENV_FILE creado (completá Gmail y la credencial de archivos antes de pegarlo en Render)"
 fi
 value() { grep "^$1=" "$ENV_FILE" | cut -d= -f2-; }
 
@@ -54,7 +53,8 @@ printf %s "$CLOUDFLARE_ACCOUNT_ID" | gh secret set CLOUDFLARE_ACCOUNT_ID --env p
 gh variable set NEON_PROJECT_ID --env production -R "$REPO" --body "$NEON_PROJECT_ID"
 gh variable set APP_URL --env production -R "$REPO" --body "$APP_URL"
 gh variable set API_ORIGIN --env production -R "$REPO" --body "$API_ORIGIN"
-gh variable set R2_BUCKET_BACKUPS --env production -R "$REPO" --body turnok-backups
+gh variable set BACKUP_S3_ENDPOINT --env production -R "$REPO" --body https://br-still-unit-bc6g23j4.storage.c-16.us-east-1.aws.neon.tech
+gh variable set BACKUP_S3_BUCKET --env production -R "$REPO" --body turnok-backups
 echo "✔ Pages, Worker y GitHub listos. Faltan en GitHub (gh secret set <NOMBRE> --env production):"
 echo "  NEON_API_KEY, CLOUDFLARE_API_TOKEN, RENDER_DEPLOY_HOOK_URL,"
-echo "  R2_BACKUP_ACCESS_KEY_ID y R2_BACKUP_SECRET_ACCESS_KEY"
+echo "  BACKUP_S3_ACCESS_KEY_ID y BACKUP_S3_SECRET_ACCESS_KEY (credencial del proyecto turnok-backups)"

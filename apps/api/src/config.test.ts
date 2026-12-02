@@ -15,7 +15,7 @@ describe('loadConfig', () => {
     expect(config.NODE_ENV).toBe('development');
     expect(config.PORT).toBe(3100);
     expect(config.MAIL_PROVIDER).toBe('ethereal');
-    expect(config.R2_ACCOUNT_ID).toBeUndefined();
+    expect(config.S3_ENDPOINT).toBeUndefined();
   });
 
   it('falla si falta la base o un secreto es corto', () => {
@@ -29,9 +29,9 @@ describe('loadConfig', () => {
     );
   });
 
-  it('en producción exige el secreto del proxy, mail y R2', () => {
+  it('en producción exige el secreto del proxy, mail y almacenamiento', () => {
     expect(() => loadConfig({ ...base, NODE_ENV: 'production' })).toThrow(
-      /PROXY_SECRET[\s\S]*SMTP_USER[\s\S]*R2_/,
+      /PROXY_SECRET[\s\S]*SMTP_USER[\s\S]*S3_/,
     );
   });
 
@@ -42,7 +42,9 @@ describe('loadConfig', () => {
     ).toThrow(/MAIL_PROVIDER/);
   });
 
-  it('si se carga una variable de R2, exige todas', () => {
-    expect(() => loadConfig({ ...base, R2_ACCOUNT_ID: 'abc' })).toThrow(/R2_BUCKET_PRIVATE/);
+  it('si se carga una variable de S3, exige todas', () => {
+    expect(() => loadConfig({ ...base, S3_ENDPOINT: 'https://s3.example' })).toThrow(
+      /S3_BUCKET_PRIVATE/,
+    );
   });
 });

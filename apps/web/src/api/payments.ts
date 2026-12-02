@@ -8,7 +8,7 @@ import {
 import { z } from 'zod';
 import { apiRequest } from './client.ts';
 
-/** El cliente sube el comprobante: pide la URL, sube directo a R2 y confirma. */
+/** El cliente sube el comprobante: pide la URL, sube directo al almacenamiento y confirma. */
 export function useUploadReceipt() {
   const queryClient = useQueryClient();
   return useMutation({

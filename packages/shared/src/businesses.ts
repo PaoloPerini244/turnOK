@@ -333,7 +333,7 @@ export type Invitation = z.infer<typeof invitationSchema>;
 
 export const acceptInvitationInputSchema = z.object({ token: z.string().min(1).max(100) });
 
-// Foto de perfil del negocio (subida directa a R2 con URL prefirmada).
+// Foto de perfil del negocio (subida directa al almacenamiento con URL prefirmada).
 export const photoContentTypes = ['image/jpeg', 'image/png', 'image/webp'] as const;
 export const PHOTO_MAX_BYTES = 2 * 1024 * 1024;
 

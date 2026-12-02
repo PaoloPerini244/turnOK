@@ -156,7 +156,7 @@ async function pendingBooking(business: Business, hour: string) {
   return { client, bookingId: res.body.booking.id as string, startsAt: `${day}T${hour}:00-03:00` };
 }
 
-/** Pide la URL, «sube» los bytes al R2 en memoria y confirma. */
+/** Pide la URL, «sube» los bytes al almacenamiento en memoria y confirma. */
 async function sendReceipt(
   agent: ReturnType<typeof request.agent>,
   bookingId: string,

@@ -17,7 +17,7 @@ const ORPHAN_AFTER_MS = 86_400_000;
 
 /**
  * Tarea programada: borra las subidas abandonadas (la URL prefirmada se pidió pero nunca se
- * confirmó). Viven en el bucket privado con la clave `uploads/…`. Sin R2 no hace nada.
+ * confirmó). Viven en el bucket privado con la clave `uploads/…`. Sin almacenamiento no hace nada.
  */
 export function createFilesCleanup({
   db,

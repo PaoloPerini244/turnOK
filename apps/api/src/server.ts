@@ -11,7 +11,7 @@ import { createCatalogService } from './modules/catalog/service.ts';
 import { relaxedAuthLimits } from './modules/accounts/routes.ts';
 import { createFilesCleanup } from './modules/files/cleanup.ts';
 import { createPrivacyService } from './modules/privacy/service.ts';
-import { createR2Storage } from './modules/files/storage.ts';
+import { createS3Storage } from './modules/files/storage.ts';
 import { createMailSender } from './modules/notifications/mail.ts';
 import { createJobQueue } from './modules/notifications/queue.ts';
 import { createPaymentsService } from './modules/payments/service.ts';
@@ -32,29 +32,32 @@ const accounts = createAccountsService({
   tokenSecret: config.SESSION_SECRET,
   isPasswordPwned: createPwnedCheck(logger),
 });
-// R2 es opcional en desarrollo: sin él, las subidas responden 503 (ver config.ts).
+// El almacenamiento (S3) es opcional en desarrollo: sin él, las subidas responden 503 (ver config.ts).
 const {
-  R2_ACCOUNT_ID,
-  R2_ACCESS_KEY_ID,
-  R2_SECRET_ACCESS_KEY,
-  R2_BUCKET_PUBLIC,
-  R2_BUCKET_PRIVATE,
-  R2_PUBLIC_BASE_URL,
+  S3_ENDPOINT,
+  S3_REGION,
+  S3_ACCESS_KEY_ID,
+  S3_SECRET_ACCESS_KEY,
+  S3_BUCKET_PUBLIC,
+  S3_BUCKET_PRIVATE,
+  S3_PUBLIC_BASE_URL,
 } = config;
 const storage =
-  R2_ACCOUNT_ID &&
-  R2_ACCESS_KEY_ID &&
-  R2_SECRET_ACCESS_KEY &&
-  R2_BUCKET_PUBLIC &&
-  R2_BUCKET_PRIVATE &&
-  R2_PUBLIC_BASE_URL
-    ? createR2Storage({
-        R2_ACCOUNT_ID,
-        R2_ACCESS_KEY_ID,
-        R2_SECRET_ACCESS_KEY,
-        R2_BUCKET_PUBLIC,
-        R2_BUCKET_PRIVATE,
-        R2_PUBLIC_BASE_URL,
+  S3_ENDPOINT &&
+  S3_REGION &&
+  S3_ACCESS_KEY_ID &&
+  S3_SECRET_ACCESS_KEY &&
+  S3_BUCKET_PUBLIC &&
+  S3_BUCKET_PRIVATE &&
+  S3_PUBLIC_BASE_URL
+    ? createS3Storage({
+        S3_ENDPOINT,
+        S3_REGION,
+        S3_ACCESS_KEY_ID,
+        S3_SECRET_ACCESS_KEY,
+        S3_BUCKET_PUBLIC,
+        S3_BUCKET_PRIVATE,
+        S3_PUBLIC_BASE_URL,
       })
     : undefined;
 const businesses = createBusinessesService({
@@ -103,7 +106,7 @@ const app = createApp({
   drainQueue: () => queue.drain(),
   appUrl: config.APP_URL,
   checkDatabase: () => checkDatabase(db),
-  publicFilesUrl: config.R2_PUBLIC_BASE_URL,
+  publicFilesUrl: config.S3_PUBLIC_BASE_URL,
   proxySecret: config.PROXY_SECRET,
   version: process.env.RENDER_GIT_COMMIT,
 });
