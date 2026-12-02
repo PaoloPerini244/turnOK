@@ -25,6 +25,9 @@ export async function account(request: APIRequestContext, name = 'Cliente E2E') 
   const res = await request.post('/api/v1/auth/register', { data: { name, email, password } });
   if (!res.ok()) throw new Error(`registro: ${res.status()}`);
   await confirmEmail(email);
+  // El registro no abre sesión (no revela si el mail ya tenía cuenta): se entra con la clave.
+  const login = await request.post('/api/v1/auth/login', { data: { email, password } });
+  if (!login.ok()) throw new Error(`login: ${login.status()}`);
   return { email, name };
 }
 

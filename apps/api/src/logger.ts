@@ -23,6 +23,7 @@ export function createLogger(
         'req.headers["x-cron-secret"]',
         'req.headers["x-proxy-secret"]',
         'req.headers["x-client-ip"]',
+        'req.headers["x-booking-token"]',
         // Las páginas de la web llevan tokens en la URL (restablecer clave, verificar mail,
         // invitación) y el navegador la manda entera en el Referer al mismo origen.
         'req.headers.referer',

@@ -44,8 +44,9 @@ export function useAcceptInvitation() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (token: string) =>
-      apiRequest(`/invitations/${encodeURIComponent(token)}/accept`, {
+      apiRequest('/invitations/accept', {
         method: 'POST',
+        body: { token },
         schema: membershipSchema,
       }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['me'] }),

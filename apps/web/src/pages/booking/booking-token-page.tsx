@@ -1,6 +1,7 @@
-import { Alert, Button, Card, Flex, Popconfirm, Result, Spin, Tag, Typography } from 'antd';
+import { Alert, App, Button, Card, Flex, Popconfirm, Result, Spin, Tag, Typography } from 'antd';
 import { Link, useSearchParams } from 'react-router';
-import { useBookingByToken, useCancelByToken } from '../../api/bookings.ts';
+import { bookingTokenHeader, useBookingByToken, useCancelByToken } from '../../api/bookings.ts';
+import { downloadFile } from '../../api/client.ts';
 import { statusLabels, whenLabel } from './format.ts';
 import { AppShell } from '../../components/app-shell.tsx';
 
@@ -10,6 +11,7 @@ export function BookingTokenPage() {
   const token = params.get('token') ?? '';
   const booking = useBookingByToken(token);
   const cancel = useCancelByToken(token);
+  const { message } = App.useApp();
 
   if (!token || booking.isError) {
     return (
@@ -51,7 +53,15 @@ export function BookingTokenPage() {
             {cancel.isError && <Alert type="error" showIcon title={cancel.error.message} />}
             {active && (
               <Flex gap="small" wrap>
-                <Button href={`/api/v1/public/bookings/${encodeURIComponent(token)}/calendar.ics`}>
+                <Button
+                  onClick={() =>
+                    void downloadFile(
+                      '/public/booking/calendar.ics',
+                      'turno.ics',
+                      bookingTokenHeader(token),
+                    ).catch((error: Error) => void message.error(error.message))
+                  }
+                >
                   Agregar al calendario
                 </Button>
                 <Popconfirm

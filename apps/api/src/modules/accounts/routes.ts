@@ -18,7 +18,14 @@ import {
 } from 'express';
 import { readCookie } from '../../http/cookies.ts';
 import { AppError } from '../../http/errors.ts';
-import { byBodyEmail, byIp, rateLimit, type RateLimitRule } from '../../http/rate-limit.ts';
+import {
+  byBodyEmail,
+  byBodyEmailAndIp,
+  byIp,
+  createFailureDelay,
+  rateLimit,
+  type RateLimitRule,
+} from '../../http/rate-limit.ts';
 import type { PrivacyService } from '../privacy/service.ts';
 import { SESSION_TTL_MS, type AccountsService, type Authenticated } from './service.ts';
 
@@ -28,7 +35,12 @@ const HOUR = 60 * MINUTE;
 /** Límites de 🔗 API › Límites de pedidos. */
 export const defaultAuthLimits = {
   loginPerIp: { limit: 5, windowMs: MINUTE },
-  loginPerAccount: { limit: 10, windowMs: HOUR },
+  // Por cuenta + IP: quien prueba contraseñas desde otra IP no bloquea al dueño.
+  loginPerAccountIp: { limit: 10, windowMs: HOUR },
+  // Demora progresiva por cuenta (desde cualquier IP) tras 3 fallos seguidos.
+  loginDelay: { limit: 3, windowMs: 15 * MINUTE },
+  // Contra llenar de mails una casilla ajena (registro y recuperar clave mandan mails).
+  mailsPerAccount: { limit: 10, windowMs: HOUR },
   registerPerIp: { limit: 5, windowMs: HOUR },
   linkPerIp: { limit: 10, windowMs: MINUTE },
   resendPerUser: { limit: 3, windowMs: HOUR },
@@ -43,7 +55,12 @@ export const relaxedAuthLimits = Object.fromEntries(
   Object.keys(defaultAuthLimits).map((key) => [key, { limit: 1000, windowMs: MINUTE }]),
 ) as AuthLimits;
 
-const COOKIE = 'sid';
+/**
+ * Nombre de la cookie de sesión. Con https lleva el prefijo `__Host-`: el navegador solo la acepta
+ * con `Secure`, `Path=/` y sin `Domain`, así un subdominio no puede pisarla ni leerla.
+ */
+export const sessionCookieName = (appUrl: string) =>
+  new URL(appUrl).protocol === 'https:' ? '__Host-sid' : 'sid';
 
 export interface AccountRoutesDeps {
   accounts: AccountsService;
@@ -54,6 +71,8 @@ export interface AccountRoutesDeps {
   /** Negocios de la persona para `/me` (los da el módulo businesses). */
   membershipsOf: (userId: string) => Promise<Membership[]>;
 }
+
+const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
 export function sessionCookieOptions(appUrl: string): CookieOptions {
   return {
@@ -68,11 +87,12 @@ export function sessionCookieOptions(appUrl: string): CookieOptions {
 /** Exige sesión: deja el usuario en `res.locals.auth` (ver `authOf`) y renueva la cookie. */
 export function createRequireAuth(accounts: AccountsService, appUrl: string): RequestHandler {
   const cookieOptions = sessionCookieOptions(appUrl);
+  const cookieName = sessionCookieName(appUrl);
   return async (req, res, next) => {
-    const token = readCookie(req.headers.cookie, COOKIE);
+    const token = readCookie(req.headers.cookie, cookieName);
     const auth = token ? await accounts.authenticate(token) : null;
     if (!token || !auth) throw new AppError(401, 'UNAUTHENTICATED', 'Tenés que iniciar sesión');
-    if (auth.renewed) res.cookie(COOKIE, token, cookieOptions);
+    if (auth.renewed) res.cookie(cookieName, token, cookieOptions);
     res.locals.auth = { ...auth, token };
     next();
   };
@@ -92,8 +112,10 @@ export function accountRoutes({
   membershipsOf,
 }: AccountRoutesDeps): Router {
   const router = Router();
+  const loginDelay = createFailureDelay(limits.loginDelay);
   const cookieOptions = sessionCookieOptions(appUrl);
-  const setSession = (res: Response, token: string) => res.cookie(COOKIE, token, cookieOptions);
+  const cookieName = sessionCookieName(appUrl);
+  const setSession = (res: Response, token: string) => res.cookie(cookieName, token, cookieOptions);
   const meta = (req: Request) => ({ ip: req.ip, userAgent: req.get('user-agent') });
 
   // Nada de lo que tiene sesión se guarda en cachés.
@@ -102,18 +124,24 @@ export function accountRoutes({
     next();
   });
 
-  router.post('/auth/register', rateLimit(limits.registerPerIp, byIp), async (req, res) => {
-    const input = registerInputSchema.parse(req.body);
-    const { user, token } = await accounts.register(input, meta(req));
-    setSession(res, token);
-    const body: Me = { user, businesses: [] };
-    res.status(201).json(body);
-  });
+  router.post(
+    '/auth/register',
+    rateLimit(limits.registerPerIp, byIp),
+    rateLimit(limits.mailsPerAccount, byBodyEmail),
+    async (req, res) => {
+      const input = registerInputSchema.parse(req.body);
+      await accounts.register(input);
+      // Siempre igual: no revela si el mail ya tenía cuenta (el mail le avisa al dueño).
+      res.sendStatus(202);
+    },
+  );
 
   router.post('/auth/verify-email', rateLimit(limits.linkPerIp, byIp), async (req, res) => {
-    const { token } = verifyEmailInputSchema.parse(req.body);
-    await accounts.verifyEmail(token);
-    res.sendStatus(204);
+    const input = verifyEmailInputSchema.parse(req.body);
+    const { user, token } = await accounts.verifyEmail(input.token, meta(req));
+    setSession(res, token);
+    const body: Me = { user, businesses: await membershipsOf(user.id) };
+    res.json(body);
   });
 
   router.post(
@@ -129,10 +157,16 @@ export function accountRoutes({
   router.post(
     '/auth/login',
     rateLimit(limits.loginPerIp, byIp),
-    rateLimit(limits.loginPerAccount, byBodyEmail),
+    rateLimit(limits.loginPerAccountIp, byBodyEmailAndIp),
     async (req, res) => {
       const input = loginInputSchema.parse(req.body);
-      const { user, token } = await accounts.login(input, meta(req));
+      const wait = loginDelay.delayFor(input.email);
+      if (wait > 0) await sleep(wait);
+      const { user, token } = await accounts.login(input, meta(req)).catch((err: unknown) => {
+        if (err instanceof AppError && err.status === 401) loginDelay.fail(input.email);
+        throw err;
+      });
+      loginDelay.reset(input.email);
       setSession(res, token);
       const body: Me = { user, businesses: await membershipsOf(user.id) };
       res.json(body);
@@ -140,16 +174,16 @@ export function accountRoutes({
   );
 
   router.post('/auth/logout', async (req, res) => {
-    const token = readCookie(req.headers.cookie, COOKIE);
+    const token = readCookie(req.headers.cookie, cookieName);
     if (token) await accounts.logout(token);
-    res.clearCookie(COOKIE, { ...cookieOptions, maxAge: undefined });
+    res.clearCookie(cookieName, { ...cookieOptions, maxAge: undefined });
     res.sendStatus(204);
   });
 
   router.post(
     '/auth/forgot-password',
     rateLimit(limits.loginPerIp, byIp),
-    rateLimit(limits.loginPerAccount, byBodyEmail),
+    rateLimit(limits.mailsPerAccount, byBodyEmail),
     async (req, res) => {
       const input = forgotPasswordInputSchema.parse(req.body);
       await accounts.forgotPassword(input);
@@ -160,7 +194,7 @@ export function accountRoutes({
   router.post('/auth/reset-password', rateLimit(limits.linkPerIp, byIp), async (req, res) => {
     const input = resetPasswordInputSchema.parse(req.body);
     await accounts.resetPassword(input);
-    res.clearCookie(COOKIE, { ...cookieOptions, maxAge: undefined });
+    res.clearCookie(cookieName, { ...cookieOptions, maxAge: undefined });
     res.sendStatus(204);
   });
 
@@ -186,7 +220,7 @@ export function accountRoutes({
   router.delete('/me', requireAuth, rateLimit(limits.loginPerIp, byIp), async (req, res) => {
     const { password } = deleteMeInputSchema.parse(req.body);
     await privacy.deleteAccount(authOf(res).user.id, password);
-    res.clearCookie(COOKIE, { ...cookieOptions, maxAge: undefined });
+    res.clearCookie(cookieName, { ...cookieOptions, maxAge: undefined });
     res.sendStatus(204);
   });
 

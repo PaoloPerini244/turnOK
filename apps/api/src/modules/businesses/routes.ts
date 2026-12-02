@@ -1,4 +1,5 @@
 import {
+  acceptInvitationInputSchema,
   confirmPhotoInputSchema,
   createBusinessInputSchema,
   invitationInputSchema,
@@ -74,10 +75,10 @@ export function businessRoutes({
     res.status(201).json(await businesses.create(authOf(res).user, input));
   });
 
-  router.post('/invitations/:token/accept', async (req, res) => {
-    const membership = await businesses.acceptInvitation(authOf(res).user, {
-      token: String(req.params.token).slice(0, 100),
-    });
+  // El token va en el cuerpo, no en la URL (que queda en los logs).
+  router.post('/invitations/accept', async (req, res) => {
+    const { token } = acceptInvitationInputSchema.parse(req.body);
+    const membership = await businesses.acceptInvitation(authOf(res).user, { token });
     res.json(membership);
   });
 

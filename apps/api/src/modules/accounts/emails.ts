@@ -54,3 +54,22 @@ export function resetPasswordMail(to: string, name: string, link: string): Mail 
     ),
   };
 }
+
+/** Alguien intentó crear otra cuenta con este mail (la API responde igual que a uno nuevo). */
+export function alreadyRegisteredMail(
+  to: string,
+  name: string,
+  links: { login: string; reset: string },
+): Mail {
+  const lines = [
+    `Hola, ${name}.`,
+    'Alguien intentó crear una cuenta de turnOK con este mail, pero ya tenés una.',
+    `Si fuiste vos, entrá con tu contraseña. Si no la recordás, podés elegir otra: ${links.reset}`,
+  ];
+  return {
+    to,
+    subject: 'Ya tenés cuenta en turnOK',
+    text: `${lines.join('\n\n')}\n\nPara entrar:\n${links.login}\n\nSi no fuiste vos, ignorá este mail: tu cuenta sigue igual.`,
+    html: layout('Ya tenés cuenta', lines, { href: links.login, label: 'Entrar' }),
+  };
+}

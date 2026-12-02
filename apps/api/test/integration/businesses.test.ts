@@ -49,13 +49,21 @@ async function tokenSentTo(email: string, path: string) {
   return token;
 }
 
-/** Persona con cuenta y, si `verified`, con el mail confirmado. */
+/**
+ * Persona con sesión. La sesión empieza al confirmar el mail; `verified: false` simula una sesión
+ * de antes de ese cambio, con el mail sin confirmar.
+ */
 async function person({ verified = true, email = newEmail() } = {}) {
   const agent = request.agent(app);
-  await agent.post('/api/v1/auth/register').send({ name: 'Persona', email, password }).expect(201);
-  if (verified) {
-    const token = await tokenSentTo(email, '/verificar-mail');
-    await agent.post('/api/v1/auth/verify-email').send({ token }).expect(204);
+  await agent.post('/api/v1/auth/register').send({ name: 'Persona', email, password }).expect(202);
+  const token = await tokenSentTo(email, '/verificar-mail');
+  await agent.post('/api/v1/auth/verify-email').send({ token }).expect(200);
+  if (!verified) {
+    await db
+      .updateTable('users')
+      .set({ email_verified_at: null })
+      .where('email', '=', email)
+      .execute();
   }
   return { agent, email };
 }
@@ -296,13 +304,16 @@ describe('miembros e invitaciones', () => {
 
     // Otra cuenta no la puede usar.
     const intruder = await person();
-    const stolen = await intruder.agent.post(`/api/v1/invitations/${token}/accept`);
+    const stolen = await intruder.agent.post('/api/v1/invitations/accept').send({ token });
     expect(stolen.status).toBe(403);
 
     const employee = await person({ email: employeeEmail });
-    const accepted = await employee.agent.post(`/api/v1/invitations/${token}/accept`).expect(200);
+    const accepted = await employee.agent
+      .post('/api/v1/invitations/accept')
+      .send({ token })
+      .expect(200);
     expect(accepted.body).toMatchObject({ businessId: owner.id, role: 'STAFF' });
-    await employee.agent.post(`/api/v1/invitations/${token}/accept`).expect(404);
+    await employee.agent.post('/api/v1/invitations/accept').send({ token }).expect(404);
 
     const members = await owner.agent.get(`${owner.base}/members`).expect(200);
     expect(members.body.data).toHaveLength(2);
@@ -359,7 +370,7 @@ describe('miembros e invitaciones', () => {
       .expect(201);
     const token = await tokenSentTo(email, '/invitacion');
     const employee = await person({ email });
-    await employee.agent.post(`/api/v1/invitations/${token}/accept`).expect(200);
+    await employee.agent.post('/api/v1/invitations/accept').send({ token }).expect(200);
     const employeeId = (await employee.agent.get('/api/v1/me')).body.user.id as string;
     await agent.patch(`${base}/members/${employeeId}`).send({ role: 'ADMIN' }).expect(204);
     await agent.post(`${base}/members/${employeeId}/archive`).expect(204);

@@ -58,7 +58,12 @@ export function LoginPage() {
         </Form.Item>
         {login.error && (
           <Form.Item>
-            <Alert type="error" showIcon title={login.error.message} />
+            <Alert
+              type="error"
+              showIcon
+              title={login.error.message}
+              description="¿Recién creaste la cuenta? Primero abrí el enlace que te mandamos por mail."
+            />
           </Form.Item>
         )}
         <Button type="primary" htmlType="submit" block loading={login.isPending}>

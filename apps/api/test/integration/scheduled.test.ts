@@ -49,12 +49,12 @@ const HOUR = 3_600_000;
 async function person() {
   const email = `persona-${randomUUID()}@example.com`;
   const agent = request.agent(app);
-  await agent.post('/api/v1/auth/register').send({ name: 'Cliente', email, password }).expect(201);
+  await agent.post('/api/v1/auth/register').send({ name: 'Cliente', email, password }).expect(202);
   await queue.drain();
   const mail = mails.sent.findLast((m) => m.to === email && m.text.includes('/verificar-mail'));
   const token = mail && /token=([\w-]+)/.exec(mail.text)?.[1];
   if (!token) throw new Error(`No llegó el mail de verificación a ${email}`);
-  await agent.post('/api/v1/auth/verify-email').send({ token }).expect(204);
+  await agent.post('/api/v1/auth/verify-email').send({ token }).expect(200);
   return { agent, email };
 }
 

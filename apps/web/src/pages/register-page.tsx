@@ -1,29 +1,32 @@
 import { emailSchema, nameSchema, passwordSchema, type RegisterInput } from '@turnok/shared';
-import { Alert, App, Button, Form, Input } from 'antd';
-import { Link, useNavigate, useSearchParams } from 'react-router';
+import { Alert, Button, Form, Input, Result } from 'antd';
+import { Link } from 'react-router';
 import { useRegister } from '../api/accounts.ts';
 import { fieldErrorsOf, showFieldErrors } from '../api/client.ts';
 import { AuthCard } from '../components/auth-card.tsx';
-import { safeNext, zodRule } from '../forms.ts';
+import { zodRule } from '../forms.ts';
 
 export function RegisterPage() {
   const [form] = Form.useForm<RegisterInput>();
   const register = useRegister();
-  const navigate = useNavigate();
-  const { message } = App.useApp();
-  const [params] = useSearchParams();
 
   const onFinish = (values: RegisterInput) => {
-    register.mutate(values, {
-      onSuccess: () => {
-        void message.success('Cuenta creada. Te mandamos un mail para confirmarlo.');
-        // Si venía de reservar, vuelve a la página del negocio con lo que eligió.
-        void navigate(safeNext(params.get('next')));
-      },
-      onError: (error) => showFieldErrors(form, error),
-    });
+    register.mutate(values, { onError: (error) => showFieldErrors(form, error) });
   };
   const generalError = register.error && fieldErrorsOf(register.error).length === 0;
+
+  // La respuesta es la misma exista o no la cuenta: el mail dice qué sigue.
+  if (register.isSuccess) {
+    return (
+      <AuthCard title="Crear cuenta">
+        <Result
+          status="success"
+          title="Revisá tu mail"
+          subTitle={`Te mandamos un mail a ${register.variables.email}. Abrí el enlace para confirmarlo y entrar.`}
+        />
+      </AuthCard>
+    );
+  }
 
   return (
     <AuthCard

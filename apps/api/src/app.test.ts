@@ -157,13 +157,14 @@ describe('API base', () => {
       proxySecret: 'p'.repeat(32),
     });
     const res = await request(app)
-      .get(`/api/v1/public/bookings/${token}`)
+      .get('/api/v1/public/booking')
+      .set('X-Booking-Token', token)
       .set('X-Proxy-Secret', 'p'.repeat(32))
       .set('X-Client-IP', '203.0.113.7')
       .set('Referer', 'https://turnok.pages.dev/restablecer-clave?token=secreto-del-referer');
     expect(res.status).toBe(200);
     const log = lines.join('');
-    expect(log).toContain('/api/v1/public/bookings/[oculto]');
+    expect(log).toContain('/api/v1/public/booking');
     expect(log).not.toContain(token);
     expect(log).not.toContain('p'.repeat(32));
     expect(log).not.toContain('203.0.113.7');
