@@ -58,6 +58,7 @@ export function AgendaSection() {
           onChange={(value) => value && setDate(value.format('YYYY-MM-DD'))}
           allowClear={false}
           format="dddd DD/MM"
+          style={{ minWidth: 180 }}
           aria-label="Día"
         />
         <Button onClick={() => setDate(dayjs(date).add(1, 'day').format('YYYY-MM-DD'))}>
