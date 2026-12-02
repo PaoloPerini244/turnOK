@@ -31,6 +31,8 @@ export async function createJobQueue(connectionString: string, logger: Logger): 
     supervise: false,
     schedule: false,
     registerInstance: false,
+    // El esquema lo instala y lo actualiza db:migrate: la API no tiene permisos para eso.
+    migrate: false,
   });
   boss.on('error', (err) => logger.error({ err }, 'error de pg-boss'));
   await boss.start();

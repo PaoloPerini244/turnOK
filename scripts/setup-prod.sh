@@ -27,8 +27,6 @@ if [ ! -f "$ENV_FILE" ]; then
   cat > "$ENV_FILE" <<EOF
 # Producción de turnOK: valores para pegar en Render (Environment). Nunca va a git.
 APP_URL=$APP_URL
-DATABASE_URL=$(neon_url --pooled)
-DATABASE_URL_DIRECT=$(neon_url)
 CRON_SECRET=$(openssl rand -base64 33 | tr -d '\n')
 PROXY_SECRET=$(openssl rand -base64 33 | tr -d '\n')
 MAIL_FROM="turnOK <COMPLETAR@gmail.com>"
@@ -42,13 +40,20 @@ EOF
 fi
 value() { grep "^$1=" "$ENV_FILE" | cut -d= -f2-; }
 
+# La API se conecta con turnok_api (mínimo privilegio, 🔐 Seguridad › Roles de la base), nunca con
+# el dueño. Necesita la migración 0008 aplicada (workflow «Deploy» o pnpm db:migrate).
+if ! grep -q '^DATABASE_URL=postgresql://turnok_api' "$ENV_FILE"; then
+  (cd apps/api && MIGRATION_DATABASE_URL="$(neon_url)" node src/scripts/api-role-password.ts "$ENV_FILE")
+fi
+
 # Pages: se corre fuera de apps/cron-worker para que wrangler no lea el wrangler.jsonc del Worker.
 (cd "$(mktemp -d)" && value PROXY_SECRET | "$WRANGLER" pages secret put PROXY_SECRET --project-name turnok)
 (cd "$(mktemp -d)" && printf %s "$API_ORIGIN" | "$WRANGLER" pages secret put API_ORIGIN --project-name turnok)
 (cd apps/cron-worker && value CRON_SECRET | "$WRANGLER" secret put CRON_SECRET)
 
 gh api -X PUT "repos/$REPO/environments/production" > /dev/null
-value DATABASE_URL_DIRECT | gh secret set DATABASE_URL_DIRECT --env production -R "$REPO"
+# El dueño de la base solo en GitHub: migraciones, backup y seed de la demo.
+neon_url | gh secret set MIGRATION_DATABASE_URL --env production -R "$REPO"
 printf %s "$CLOUDFLARE_ACCOUNT_ID" | gh secret set CLOUDFLARE_ACCOUNT_ID --env production -R "$REPO"
 gh variable set NEON_PROJECT_ID --env production -R "$REPO" --body "$NEON_PROJECT_ID"
 gh variable set APP_URL --env production -R "$REPO" --body "$APP_URL"

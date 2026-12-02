@@ -262,9 +262,9 @@ export async function seedDemo(db: Kysely<Database>): Promise<void> {
 }
 
 if (import.meta.main) {
-  const url = z.url({ protocol: /^postgres(ql)?$/ }).safeParse(process.env.DATABASE_URL_DIRECT);
+  const url = z.url({ protocol: /^postgres(ql)?$/ }).safeParse(process.env.MIGRATION_DATABASE_URL);
   if (!url.success) {
-    console.error('Falta DATABASE_URL_DIRECT (cadena directa de Postgres) en el .env');
+    console.error('Falta MIGRATION_DATABASE_URL (cadena directa del dueño de la base) en el .env');
     process.exit(1);
   }
   const db = createDatabase(url.data, { max: 1 });

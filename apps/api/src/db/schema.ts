@@ -291,7 +291,14 @@ export interface ProductEventsTable {
   created_at: DefaultTimestamp;
 }
 
+export interface RateLimitsTable {
+  key: string;
+  count: number;
+  expires_at: Timestamp;
+}
+
 export interface Database {
+  rate_limits: RateLimitsTable;
   users: UsersTable;
   sessions: SessionsTable;
   email_tokens: EmailTokensTable;

@@ -49,6 +49,17 @@ export type PaymentsService = ReturnType<typeof createPaymentsService>;
  * Cobro por transferencia con comprobante (D8): el cliente sube el comprobante con una URL
  * prefirmada, el negocio lo aprueba o rechaza, y los turnos sin comprobante vencen solos.
  */
+/** URL firmada de 5 minutos para ver un comprobante (los PDF se descargan). */
+async function signedReceiptUrl(
+  files: FileStorage,
+  file: { storage_key: string; content_type: string },
+): Promise<string> {
+  return files.presignGet(file.storage_key, {
+    contentType: file.content_type,
+    disposition: file.content_type === 'application/pdf' ? 'attachment' : 'inline',
+  });
+}
+
 export function createPaymentsService({
   db,
   queue,
@@ -287,25 +298,49 @@ export function createPaymentsService({
       }));
     },
 
-    /** URL firmada de 5 minutos para ver el comprobante (los PDF se descargan). */
+    /** El negocio ve un comprobante; la lectura queda auditada. */
     async fileUrl(member: Member, id: string): Promise<{ url: string }> {
       authorize(member, 'receipts:review');
       const files = requireStorage();
-      const file = await tenant(member, (trx) =>
-        trx
+      const file = await tenant(member, async (trx) => {
+        const found = await trx
           .selectFrom('payment_receipts as pr')
           .innerJoin('files as f', 'f.id', 'pr.file_id')
           .select(['f.storage_key', 'f.content_type'])
           .where('pr.id', '=', id)
           .where('f.status', '=', 'ready')
-          .executeTakeFirst(),
-      );
-      if (!file) throw notFound();
-      const url = await files.presignGet(file.storage_key, {
-        contentType: file.content_type,
-        disposition: file.content_type === 'application/pdf' ? 'attachment' : 'inline',
+          .executeTakeFirst();
+        // Ver un comprobante (dato de pago de un cliente) también queda en la auditoría.
+        if (found) {
+          await recordAudit(trx, {
+            businessId: member.businessId,
+            actorUserId: member.userId,
+            action: 'receipt.viewed',
+            entityType: 'payment_receipt',
+            entityId: id,
+          });
+        }
+        return found;
       });
-      return { url };
+      if (!file) throw notFound();
+      return { url: await signedReceiptUrl(files, file) };
+    },
+
+    /** El cliente ve el comprobante que subió para su turno (URL firmada de 5 minutos). */
+    async ownReceiptUrl(userId: string, bookingId: string): Promise<{ url: string }> {
+      const files = requireStorage();
+      const file = await db
+        .selectFrom('payment_receipts as pr')
+        .innerJoin('bookings as b', 'b.id', 'pr.booking_id')
+        .innerJoin('files as f', 'f.id', 'pr.file_id')
+        .select(['f.storage_key', 'f.content_type'])
+        .where('b.id', '=', bookingId)
+        .where('b.customer_user_id', '=', userId)
+        .where('f.status', '=', 'ready')
+        .orderBy('pr.created_at', 'desc')
+        .executeTakeFirst();
+      if (!file) throw notFound();
+      return { url: await signedReceiptUrl(files, file) };
     },
 
     /** Aprobar confirma el turno; rechazar lo cancela y libera el horario. Los dos se auditan. */

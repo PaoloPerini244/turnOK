@@ -244,6 +244,9 @@ describe('reservar en la página pública', () => {
     const customerId = (
       await business.owner.agent.get(`${business.base}/bookings/${booked.body.booking.id}`)
     ).body.customer.id as string;
+    await business.owner.agent.get(`${business.base}/customers/${customerId}`).expect(200);
+    const log = await business.owner.agent.get(`${business.base}/audit-log`).expect(200);
+    expect(log.body.data[0]).toMatchObject({ action: 'customer.viewed', entityId: customerId });
     await business.owner.agent.post(`${business.base}/customers/${customerId}/block`).expect(204);
     const blocked = await reserve(client.agent, business, `${day}T16:00:00-03:00`);
     expect(blocked.status).toBe(403);

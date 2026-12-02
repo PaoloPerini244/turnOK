@@ -31,6 +31,9 @@ export function receiptRoutes({
       .status(201)
       .json(await payments.createReceiptUpload(authOf(res).user.id, idParam(req, 'id'), input));
   });
+  router.get('/me/bookings/:id/receipt/file-url', noStore, requireAuth, async (req, res) => {
+    res.json(await payments.ownReceiptUrl(authOf(res).user.id, idParam(req, 'id')));
+  });
   router.post('/me/bookings/:id/receipt', noStore, requireAuth, async (req, res) => {
     const input = confirmReceiptInputSchema.parse(req.body);
     await payments.confirmReceipt(authOf(res).user.id, idParam(req, 'id'), input);

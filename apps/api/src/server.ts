@@ -1,6 +1,7 @@
 import { createApp } from './app.ts';
 import { loadConfig } from './config.ts';
 import { checkDatabase, createDatabase } from './db/database.ts';
+import { createPgLimitStore } from './http/rate-limit.ts';
 import { createLogger } from './logger.ts';
 import { createPwnedCheck } from './modules/accounts/passwords.ts';
 import { createAccountsService } from './modules/accounts/service.ts';
@@ -19,7 +20,7 @@ import { createPaymentsService } from './modules/payments/service.ts';
 const config = loadConfig();
 const logger = createLogger(config);
 const db = createDatabase(config.DATABASE_URL);
-// pg-boss va por la conexión directa (sin pooler), como las migraciones.
+// pg-boss va por la conexión directa (sin pooler). Las dos cadenas son del usuario turnok_api.
 const queue = await createJobQueue(config.DATABASE_URL_DIRECT, logger);
 
 const mailSender = createMailSender(config, logger);
@@ -93,6 +94,7 @@ void queue.drain();
 
 const app = createApp({
   logger,
+  limitStore: createPgLimitStore(db),
   ...(config.NODE_ENV === 'test' && { authLimits: relaxedAuthLimits }),
   accounts,
   businesses,

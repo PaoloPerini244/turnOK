@@ -7,7 +7,7 @@ import { maskUrl } from './logger.ts';
 import { errorHandler, notFoundHandler } from './http/errors.ts';
 import { originCheck } from './http/origin-check.ts';
 import { proxyGate } from './http/proxy-gate.ts';
-import { byIp, rateLimit } from './http/rate-limit.ts';
+import { byIp, createMemoryLimitStore, rateLimit, type LimitStore } from './http/rate-limit.ts';
 import { accountRoutes, createRequireAuth, type AuthLimits } from './modules/accounts/routes.ts';
 import type { AccountsService } from './modules/accounts/service.ts';
 import type { AvailabilityService } from './modules/availability/service.ts';
@@ -39,6 +39,8 @@ export interface AppDeps extends HealthDeps {
   drainQueue: () => Promise<void>;
   /** URL pública del front: origen permitido y base de los enlaces de los mails. */
   appUrl: string;
+  /** Dónde se cuentan los intentos (Postgres en el servidor; sin él, en memoria). */
+  limitStore?: LimitStore;
   /** Solo para los tests: límites de intentos distintos de los de 🔗 API. */
   authLimits?: AuthLimits;
   /** Dominio público del almacenamiento para las imágenes (CSP `img-src`). */
@@ -51,6 +53,7 @@ const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{1
 
 export function createApp({
   logger,
+  limitStore = createMemoryLimitStore(),
   publicFilesUrl,
   accounts,
   businesses,
@@ -68,6 +71,7 @@ export function createApp({
   ...deps
 }: AppDeps): Express {
   const app = express();
+  app.locals.limitStore = limitStore;
   app.disable('x-powered-by');
   app.set('trust proxy', 1);
 
@@ -105,14 +109,17 @@ export function createApp({
   api.use('/health', healthRoutes(deps));
   api.use(
     '/internal',
-    rateLimit({ limit: 30, windowMs: 60_000 }, byIp),
+    rateLimit('internal-ip', { limit: 30, windowMs: 60_000 }, byIp),
     cronRoutes({
       cronSecret,
       tasks: {
         expiredBookings: () => payments.expireOverdue(),
         reminders: () => bookings.sendReminders(),
         completedBookings: () => bookings.completeFinished(),
-        expiredSessions: () => accounts.purgeExpired(),
+        expiredSessions: async () => {
+          await limitStore.purge();
+          return accounts.purgeExpired();
+        },
         orphanFiles: () => files.purgeOrphans(),
         oldReceipts: () => payments.purgeOldReceipts(),
       },
@@ -121,7 +128,7 @@ export function createApp({
   );
   if (proxySecret) api.use(proxyGate(proxySecret));
   api.use(originCheck(appUrl));
-  api.use(rateLimit({ limit: 300, windowMs: 60_000 }, byIp));
+  api.use(rateLimit('api-ip', { limit: 300, windowMs: 60_000 }, byIp));
   const requireAuth = createRequireAuth(accounts, appUrl);
   api.use(
     accountRoutes({
@@ -129,6 +136,7 @@ export function createApp({
       privacy,
       appUrl,
       limits: authLimits,
+      limitStore,
       requireAuth,
       membershipsOf: (userId) => businesses.membershipsOf(userId),
     }),

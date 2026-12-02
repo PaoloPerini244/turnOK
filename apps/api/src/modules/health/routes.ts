@@ -26,16 +26,20 @@ export function healthRoutes({ checkDatabase, version }: HealthDeps): Router {
 
   // Listo: la API puede atender pedidos porque la base responde.
   // Toca la base: con límite, para que no sirva para despertarla o cansarla desde afuera.
-  router.get('/ready', rateLimit({ limit: 30, windowMs: 60_000 }, byIp), async (req, res) => {
-    try {
-      await checkDatabase();
-    } catch (err) {
-      req.log.warn({ err }, 'la base no responde');
-      throw new AppError(503, 'NOT_READY', 'La base de datos no responde');
-    }
-    const body: HealthReady = { status: 'OK', database: 'UP' };
-    res.json(body);
-  });
+  router.get(
+    '/ready',
+    rateLimit('ready-ip', { limit: 30, windowMs: 60_000 }, byIp),
+    async (req, res) => {
+      try {
+        await checkDatabase();
+      } catch (err) {
+        req.log.warn({ err }, 'la base no responde');
+        throw new AppError(503, 'NOT_READY', 'La base de datos no responde');
+      }
+      const body: HealthReady = { status: 'OK', database: 'UP' };
+      res.json(body);
+    },
+  );
 
   return router;
 }

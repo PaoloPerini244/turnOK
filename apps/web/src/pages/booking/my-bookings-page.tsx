@@ -18,6 +18,7 @@ import { useState } from 'react';
 import { Navigate } from 'react-router';
 import { useMe } from '../../api/accounts.ts';
 import { useMyBookingActions, useMyBookings } from '../../api/bookings.ts';
+import { ownReceiptUrl } from '../../api/payments.ts';
 import { PersonShell } from '../../components/app-shell.tsx';
 import { dateOf, statusOf, todayIn, whenLabel } from './format.ts';
 import { ReceiptUpload } from './receipt-upload.tsx';
@@ -88,6 +89,23 @@ function BookingCard({
   onReschedule: () => void;
 }) {
   const { message } = App.useApp();
+
+  const openReceipt = async () => {
+    // Se abre la pestaña antes de pedir la URL para que el navegador no la bloquee.
+    const tab = window.open('', '_blank');
+    try {
+      const { url } = await ownReceiptUrl(booking.id);
+      if (tab) {
+        tab.opener = null;
+        tab.location.href = url;
+      } else {
+        window.location.assign(url);
+      }
+    } catch (error) {
+      tab?.close();
+      void message.error((error as Error).message);
+    }
+  };
   const { cancel } = useMyBookingActions();
   const status = statusOf(booking);
   const late = new Date() > new Date(booking.cancelDeadline);
@@ -108,6 +126,11 @@ function BookingCard({
           <Typography.Text type="secondary">{booking.business.address}</Typography.Text>
         )}
         {booking.status === 'PENDING_PAYMENT' && <ReceiptUpload booking={booking} />}
+        {booking.receipt && booking.receipt.status !== 'REJECTED' && (
+          <Button onClick={() => void openReceipt()} style={{ alignSelf: 'flex-start' }}>
+            Ver mi comprobante
+          </Button>
+        )}
         {booking.receipt?.status === 'REJECTED' && (
           <Typography.Text type="danger">
             El negocio rechazó el comprobante

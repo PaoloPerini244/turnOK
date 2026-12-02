@@ -47,7 +47,7 @@ export function bookingRoutes({
   router.get(
     '/public/businesses/:slug/availability',
     noStore,
-    rateLimit({ limit: 60, windowMs: 60_000 }, byIp),
+    rateLimit('public-ip', { limit: 60, windowMs: 60_000 }, byIp),
     async (req, res) => {
       const slug = slugSchema.safeParse(req.params.slug);
       if (!slug.success) throw new AppError(404, 'NOT_FOUND', 'No encontrado');
@@ -72,7 +72,7 @@ export function bookingRoutes({
 
   router.post(
     '/bookings',
-    rateLimit({ limit: 10, windowMs: 60_000 }, (_req, res) => authOf(res).user.id),
+    rateLimit('booking-user', { limit: 10, windowMs: 60_000 }, (_req, res) => authOf(res).user.id),
     async (req, res) => {
       const key = req.get('Idempotency-Key');
       if (!key || key.length > 100) {
