@@ -75,14 +75,11 @@ export function useLogout() {
   return { ...mutation, forget };
 }
 
-/** Borra la cuenta (pide la contraseña); como `useLogout`, después de navegar va `forget`. */
-export function useDeleteAccount() {
-  const forget = useForgetSession();
-  const mutation = useMutation({
+/** Borra la cuenta (pide la contraseña); después la pantalla recarga la app en el inicio. */
+export const useDeleteAccount = () =>
+  useMutation({
     mutationFn: (password: string) => apiRequest('/me', { method: 'DELETE', body: { password } }),
   });
-  return { ...mutation, forget };
-}
 
 export const useVerifyEmail = () =>
   useSessionMutation((token: string) =>

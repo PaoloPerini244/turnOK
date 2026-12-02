@@ -79,10 +79,10 @@ function Account({ user, businesses }: { user: User; businesses: Membership[] })
             <Button
               loading={logout.isPending}
               onClick={async () => {
-                // Con la promesa (no los callbacks de mutate, que no corren si la pantalla se
-                // desmonta): primero se sale de /cuenta y recién después se olvida la sesión.
-                await logout.mutateAsync();
+                // Primero se sale de /cuenta: si la sesión se vacía antes, esta pantalla manda a
+                // «Entrar» y el navigate de después ya no corre.
                 await navigate('/');
+                await logout.mutateAsync();
                 logout.forget();
               }}
             >
@@ -174,7 +174,6 @@ function PrivacyCard() {
   const [open, setOpen] = useState(false);
   const [form] = Form.useForm<{ password: string }>();
   const remove = useDeleteAccount();
-  const navigate = useNavigate();
   const { message } = App.useApp();
 
   const onDelete = async ({ password }: { password: string }) => {
@@ -189,9 +188,8 @@ function PrivacyCard() {
       }
       return;
     }
-    void message.success('Borramos tu cuenta');
-    await navigate('/');
-    remove.forget();
+    // Recarga completa: no queda nada de la sesión en memoria ni en la caché de consultas.
+    window.location.assign('/');
   };
 
   return (
