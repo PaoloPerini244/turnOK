@@ -1,7 +1,7 @@
 import { sql } from 'kysely';
 import { pino } from 'pino';
 import request from 'supertest';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, describe, expect, it } from 'vitest';
 import { createApp } from '../../src/app.ts';
 import { checkDatabase, createDatabase } from '../../src/db/database.ts';
 import { migrateToLatest } from '../../src/db/migrator.ts';
@@ -19,11 +19,6 @@ const url = process.env.DATABASE_URL_DIRECT ?? process.env.DATABASE_URL;
 if (!url) throw new Error('Falta DATABASE_URL_DIRECT para los tests de integración');
 
 const db = createDatabase(url, { max: 2 });
-
-beforeAll(async () => {
-  const { error } = await migrateToLatest(db);
-  if (error) throw error;
-});
 
 afterAll(() => db.destroy());
 
@@ -48,10 +43,17 @@ describe('base de datos', () => {
     expect(rows[0]?.ok).toBe(true);
   });
 
-  it('volver a migrar no hace nada', async () => {
-    const { error, results } = await migrateToLatest(db);
-    expect(error).toBeUndefined();
-    expect(results).toEqual([]);
+  it('volver a migrar (con el dueño) no hace nada', async () => {
+    const ownerUrl = process.env.MIGRATION_DATABASE_URL;
+    if (!ownerUrl) throw new Error('Falta MIGRATION_DATABASE_URL para los tests de integración');
+    const owner = createDatabase(ownerUrl, { max: 1 });
+    try {
+      const { error, results } = await migrateToLatest(owner);
+      expect(error).toBeUndefined();
+      expect(results).toEqual([]);
+    } finally {
+      await owner.destroy();
+    }
   });
 
   it('GET /api/v1/health/ready responde OK con la base conectada', async () => {

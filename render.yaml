@@ -24,6 +24,7 @@ services:
       # Los valores se cargan a mano en el panel de Render (nunca en el repo).
       - key: APP_URL
         sync: false
+      # Usuario turnok_api (sin permisos sobre el esquema); el dueño de la base nunca va acá.
       - key: DATABASE_URL
         sync: false
       - key: DATABASE_URL_DIRECT

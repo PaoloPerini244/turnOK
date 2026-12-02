@@ -62,8 +62,10 @@ jobs:
           --health-timeout 5s
           --health-retries 10
     env:
-      DATABASE_URL: postgresql://turnok:turnok@localhost:5432/turnok_test
-      DATABASE_URL_DIRECT: postgresql://turnok:turnok@localhost:5432/turnok_test
+      # El dueño migra; la API y los tests usan turnok_api, sin permisos sobre el esquema.
+      MIGRATION_DATABASE_URL: postgresql://turnok:turnok@localhost:5432/turnok_test
+      DATABASE_URL: postgresql://turnok_api:turnok_api@localhost:5432/turnok_test
+      DATABASE_URL_DIRECT: postgresql://turnok_api:turnok_api@localhost:5432/turnok_test
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
@@ -73,6 +75,7 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm db:migrate
+      - run: psql "$MIGRATION_DATABASE_URL" -c "alter role turnok_api password 'turnok_api'"
       - run: pnpm test:integration
 
   e2e:
@@ -95,8 +98,10 @@ jobs:
           --health-retries 10
     env:
       CI: true
-      DATABASE_URL: postgresql://turnok:turnok@localhost:5432/turnok_e2e
-      DATABASE_URL_DIRECT: postgresql://turnok:turnok@localhost:5432/turnok_e2e
+      # El dueño migra; la API y los tests usan turnok_api, sin permisos sobre el esquema.
+      MIGRATION_DATABASE_URL: postgresql://turnok:turnok@localhost:5432/turnok_e2e
+      DATABASE_URL: postgresql://turnok_api:turnok_api@localhost:5432/turnok_e2e
+      DATABASE_URL_DIRECT: postgresql://turnok_api:turnok_api@localhost:5432/turnok_e2e
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
@@ -106,6 +111,7 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm db:migrate
+      - run: psql "$MIGRATION_DATABASE_URL" -c "alter role turnok_api password 'turnok_api'"
       - run: pnpm --filter @turnok/e2e exec playwright install --with-deps chromium
       - run: pnpm test:e2e
       - if: failure()

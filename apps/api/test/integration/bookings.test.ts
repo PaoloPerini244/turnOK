@@ -2,7 +2,6 @@ import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createDatabase } from '../../src/db/database.ts';
-import { migrateToLatest } from '../../src/db/migrator.ts';
 import { createMemoryMailSender } from '../../src/modules/notifications/mail.ts';
 import { createJobQueue, type JobQueue } from '../../src/modules/notifications/queue.ts';
 import { buildTestApp, logger } from './harness.ts';
@@ -17,8 +16,6 @@ let queue: JobQueue;
 let app: ReturnType<typeof buildTestApp>['app'];
 
 beforeAll(async () => {
-  const { error } = await migrateToLatest(db);
-  if (error) throw error;
   queue = await createJobQueue(url, logger);
   const built = buildTestApp({ db, queue, mails });
   for (const [name, handler] of Object.entries(built.jobHandlers)) {
@@ -244,6 +241,9 @@ describe('reservar en la página pública', () => {
     const customerId = (
       await business.owner.agent.get(`${business.base}/bookings/${booked.body.booking.id}`)
     ).body.customer.id as string;
+    await business.owner.agent.get(`${business.base}/customers/${customerId}`).expect(200);
+    const log = await business.owner.agent.get(`${business.base}/audit-log`).expect(200);
+    expect(log.body.data[0]).toMatchObject({ action: 'customer.viewed', entityId: customerId });
     await business.owner.agent.post(`${business.base}/customers/${customerId}/block`).expect(204);
     const blocked = await reserve(client.agent, business, `${day}T16:00:00-03:00`);
     expect(blocked.status).toBe(403);

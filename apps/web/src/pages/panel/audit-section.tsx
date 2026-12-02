@@ -8,6 +8,8 @@ import { usePanel } from './panel-context.ts';
 const actionLabels: Record<string, string> = {
   'receipt.approved': 'Aprobó un comprobante',
   'receipt.rejected': 'Rechazó un comprobante',
+  'receipt.viewed': 'Vio un comprobante',
+  'customer.viewed': 'Vio la ficha de un cliente',
   'booking.cancelled': 'Canceló un turno',
   'customer.blocked': 'Bloqueó a un cliente',
   'customer.unblocked': 'Desbloqueó a un cliente',

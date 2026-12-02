@@ -24,6 +24,7 @@ import {
   byIp,
   createFailureDelay,
   rateLimit,
+  type LimitStore,
   type RateLimitRule,
 } from '../../http/rate-limit.ts';
 import type { PrivacyService } from '../privacy/service.ts';
@@ -67,6 +68,7 @@ export interface AccountRoutesDeps {
   privacy: PrivacyService;
   appUrl: string;
   limits?: AuthLimits | undefined;
+  limitStore: LimitStore;
   requireAuth: RequestHandler;
   /** Negocios de la persona para `/me` (los da el módulo businesses). */
   membershipsOf: (userId: string) => Promise<Membership[]>;
@@ -108,11 +110,12 @@ export function accountRoutes({
   privacy,
   appUrl,
   limits = defaultAuthLimits,
+  limitStore,
   requireAuth,
   membershipsOf,
 }: AccountRoutesDeps): Router {
   const router = Router();
-  const loginDelay = createFailureDelay(limits.loginDelay);
+  const loginDelay = createFailureDelay(limits.loginDelay, limitStore);
   const cookieOptions = sessionCookieOptions(appUrl);
   const cookieName = sessionCookieName(appUrl);
   const setSession = (res: Response, token: string) => res.cookie(cookieName, token, cookieOptions);
@@ -126,8 +129,8 @@ export function accountRoutes({
 
   router.post(
     '/auth/register',
-    rateLimit(limits.registerPerIp, byIp),
-    rateLimit(limits.mailsPerAccount, byBodyEmail),
+    rateLimit('registerPerIp', limits.registerPerIp, byIp),
+    rateLimit('mailsPerAccount', limits.mailsPerAccount, byBodyEmail),
     async (req, res) => {
       const input = registerInputSchema.parse(req.body);
       await accounts.register(input);
@@ -136,18 +139,22 @@ export function accountRoutes({
     },
   );
 
-  router.post('/auth/verify-email', rateLimit(limits.linkPerIp, byIp), async (req, res) => {
-    const input = verifyEmailInputSchema.parse(req.body);
-    const { user, token } = await accounts.verifyEmail(input.token, meta(req));
-    setSession(res, token);
-    const body: Me = { user, businesses: await membershipsOf(user.id) };
-    res.json(body);
-  });
+  router.post(
+    '/auth/verify-email',
+    rateLimit('linkPerIp', limits.linkPerIp, byIp),
+    async (req, res) => {
+      const input = verifyEmailInputSchema.parse(req.body);
+      const { user, token } = await accounts.verifyEmail(input.token, meta(req));
+      setSession(res, token);
+      const body: Me = { user, businesses: await membershipsOf(user.id) };
+      res.json(body);
+    },
+  );
 
   router.post(
     '/auth/resend-verification',
     requireAuth,
-    rateLimit(limits.resendPerUser, (_req, res) => authOf(res).user.id),
+    rateLimit('resendPerUser', limits.resendPerUser, (_req, res) => authOf(res).user.id),
     async (_req, res) => {
       await accounts.resendVerification(authOf(res).user);
       res.sendStatus(204);
@@ -156,17 +163,17 @@ export function accountRoutes({
 
   router.post(
     '/auth/login',
-    rateLimit(limits.loginPerIp, byIp),
-    rateLimit(limits.loginPerAccountIp, byBodyEmailAndIp),
+    rateLimit('loginPerIp', limits.loginPerIp, byIp),
+    rateLimit('loginPerAccountIp', limits.loginPerAccountIp, byBodyEmailAndIp),
     async (req, res) => {
       const input = loginInputSchema.parse(req.body);
-      const wait = loginDelay.delayFor(input.email);
+      const wait = await loginDelay.delayFor(input.email);
       if (wait > 0) await sleep(wait);
-      const { user, token } = await accounts.login(input, meta(req)).catch((err: unknown) => {
-        if (err instanceof AppError && err.status === 401) loginDelay.fail(input.email);
+      const { user, token } = await accounts.login(input, meta(req)).catch(async (err: unknown) => {
+        if (err instanceof AppError && err.status === 401) await loginDelay.fail(input.email);
         throw err;
       });
-      loginDelay.reset(input.email);
+      await loginDelay.reset(input.email);
       setSession(res, token);
       const body: Me = { user, businesses: await membershipsOf(user.id) };
       res.json(body);
@@ -182,8 +189,8 @@ export function accountRoutes({
 
   router.post(
     '/auth/forgot-password',
-    rateLimit(limits.loginPerIp, byIp),
-    rateLimit(limits.mailsPerAccount, byBodyEmail),
+    rateLimit('loginPerIp', limits.loginPerIp, byIp),
+    rateLimit('mailsPerAccount', limits.mailsPerAccount, byBodyEmail),
     async (req, res) => {
       const input = forgotPasswordInputSchema.parse(req.body);
       await accounts.forgotPassword(input);
@@ -191,12 +198,16 @@ export function accountRoutes({
     },
   );
 
-  router.post('/auth/reset-password', rateLimit(limits.linkPerIp, byIp), async (req, res) => {
-    const input = resetPasswordInputSchema.parse(req.body);
-    await accounts.resetPassword(input);
-    res.clearCookie(cookieName, { ...cookieOptions, maxAge: undefined });
-    res.sendStatus(204);
-  });
+  router.post(
+    '/auth/reset-password',
+    rateLimit('linkPerIp', limits.linkPerIp, byIp),
+    async (req, res) => {
+      const input = resetPasswordInputSchema.parse(req.body);
+      await accounts.resetPassword(input);
+      res.clearCookie(cookieName, { ...cookieOptions, maxAge: undefined });
+      res.sendStatus(204);
+    },
+  );
 
   router.get('/me', requireAuth, async (_req, res) => {
     const { user } = authOf(res);
@@ -217,12 +228,17 @@ export function accountRoutes({
   });
 
   // Pide la contraseña: mismo límite que el login, contra probar contraseñas con una sesión robada.
-  router.delete('/me', requireAuth, rateLimit(limits.loginPerIp, byIp), async (req, res) => {
-    const { password } = deleteMeInputSchema.parse(req.body);
-    await privacy.deleteAccount(authOf(res).user.id, password);
-    res.clearCookie(cookieName, { ...cookieOptions, maxAge: undefined });
-    res.sendStatus(204);
-  });
+  router.delete(
+    '/me',
+    requireAuth,
+    rateLimit('loginPerIp', limits.loginPerIp, byIp),
+    async (req, res) => {
+      const { password } = deleteMeInputSchema.parse(req.body);
+      await privacy.deleteAccount(authOf(res).user.id, password);
+      res.clearCookie(cookieName, { ...cookieOptions, maxAge: undefined });
+      res.sendStatus(204);
+    },
+  );
 
   return router;
 }

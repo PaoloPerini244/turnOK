@@ -3,7 +3,6 @@ import sharp from 'sharp';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createDatabase } from '../../src/db/database.ts';
-import { migrateToLatest } from '../../src/db/migrator.ts';
 import { createMemoryStorage } from '../../src/modules/files/storage.ts';
 import { createMemoryMailSender } from '../../src/modules/notifications/mail.ts';
 import { createJobQueue, type JobQueue } from '../../src/modules/notifications/queue.ts';
@@ -22,8 +21,6 @@ let queue: JobQueue;
 let app: ReturnType<typeof buildTestApp>['app'];
 
 beforeAll(async () => {
-  const { error } = await migrateToLatest(db);
-  if (error) throw error;
   queue = await createJobQueue(url, logger);
   const built = buildTestApp({
     db,
@@ -209,8 +206,15 @@ describe('cobro con comprobante', () => {
       .expect(200);
     expect(file.body.url).toContain('disposition=inline');
 
-    // Otro cliente no puede subir al turno ajeno.
+    // El cliente ve su propio comprobante; otro cliente, no.
+    const own = await client.agent
+      .get(`/api/v1/me/bookings/${bookingId}/receipt/file-url`)
+      .expect(200);
+    expect(own.body.url).toContain('disposition=inline');
     const stranger = await person();
+    await stranger.agent.get(`/api/v1/me/bookings/${bookingId}/receipt/file-url`).expect(404);
+
+    // Otro cliente no puede subir al turno ajeno.
     await stranger.agent
       .post(`/api/v1/me/bookings/${bookingId}/receipt/upload-url`)
       .send({ contentType: 'image/png', sizeBytes: 100 })
@@ -238,6 +242,10 @@ describe('cobro con comprobante', () => {
       entityId: receipt.id,
       data: { bookingId },
     });
+    // Ver el comprobante también quedó auditado (el cliente viendo el suyo, no).
+    const views = audit.body.data.filter((e: { action: string }) => e.action === 'receipt.viewed');
+    expect(views).toHaveLength(1);
+    expect(views[0]).toMatchObject({ entityId: receipt.id });
   });
 
   it('rechaza archivos que no son imagen ni PDF, y el negocio puede rechazar el comprobante', async () => {

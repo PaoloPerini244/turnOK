@@ -2,7 +2,6 @@ import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createDatabase } from '../../src/db/database.ts';
-import { migrateToLatest } from '../../src/db/migrator.ts';
 import type { AuthLimits } from '../../src/modules/accounts/routes.ts';
 import { createMemoryMailSender } from '../../src/modules/notifications/mail.ts';
 import { createJobQueue, type JobQueue } from '../../src/modules/notifications/queue.ts';
@@ -30,8 +29,6 @@ function buildApp(authLimits: AuthLimits = relaxedLimits) {
 let app: ReturnType<typeof buildApp>['app'];
 
 beforeAll(async () => {
-  const { error } = await migrateToLatest(db);
-  if (error) throw error;
   queue = await createJobQueue(url, logger);
   const built = buildApp();
   for (const [name, handler] of Object.entries(built.jobHandlers)) {

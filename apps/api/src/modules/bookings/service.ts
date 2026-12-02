@@ -1037,6 +1037,14 @@ export function createBookingsService({
           .where('id', '=', id)
           .executeTakeFirst();
         if (!row) throw notFound();
+        // La ficha de un cliente (datos personales e historial) queda en la auditoría.
+        await recordAudit(trx, {
+          businessId: member.businessId,
+          actorUserId: member.userId,
+          action: 'customer.viewed',
+          entityType: 'business_customer',
+          entityId: id,
+        });
         const history = await bookingDetails(trx)
           .where('b.business_customer_id', '=', id)
           .orderBy('b.starts_at', 'desc')

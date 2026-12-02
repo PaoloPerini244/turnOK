@@ -33,6 +33,13 @@ export function useUploadReceipt() {
   });
 }
 
+/** El cliente pide su comprobante: URL firmada de 5 minutos, en el momento de abrirla. */
+export function ownReceiptUrl(bookingId: string) {
+  return apiRequest(`/me/bookings/${bookingId}/receipt/file-url`, {
+    schema: z.object({ url: z.string() }),
+  });
+}
+
 export function useReceipts(businessId: string, status: ReceiptStatus) {
   return useQuery({
     queryKey: ['receipts', businessId, status],

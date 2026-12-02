@@ -53,7 +53,7 @@ jobs:
 
       - name: Migraciones
         env:
-          DATABASE_URL_DIRECT: ${{ secrets.DATABASE_URL_DIRECT }}
+          MIGRATION_DATABASE_URL: ${{ secrets.MIGRATION_DATABASE_URL }}
         run: pnpm db:migrate
 
       - name: Deploy de la API en Render y espera a la versión nueva
