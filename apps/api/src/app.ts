@@ -4,17 +4,33 @@ import helmet from 'helmet';
 import type { Logger } from 'pino';
 import { pinoHttp } from 'pino-http';
 import { errorHandler, notFoundHandler } from './http/errors.ts';
+import { originCheck } from './http/origin-check.ts';
+import { byIp, rateLimit } from './http/rate-limit.ts';
+import { accountRoutes, type AuthLimits } from './modules/accounts/routes.ts';
+import type { AccountsService } from './modules/accounts/service.ts';
 import { healthRoutes, type HealthDeps } from './modules/health/routes.ts';
 
 export interface AppDeps extends HealthDeps {
   logger: Logger;
+  accounts: AccountsService;
+  /** URL pública del front: origen permitido y base de los enlaces de los mails. */
+  appUrl: string;
+  /** Solo para los tests: límites de intentos distintos de los de 🔗 API. */
+  authLimits?: AuthLimits;
   /** Dominio público de R2 para las imágenes (CSP `img-src`). */
   publicFilesUrl?: string | undefined;
 }
 
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-export function createApp({ logger, publicFilesUrl, ...deps }: AppDeps): Express {
+export function createApp({
+  logger,
+  publicFilesUrl,
+  accounts,
+  appUrl,
+  authLimits,
+  ...deps
+}: AppDeps): Express {
   const app = express();
   app.disable('x-powered-by');
   app.set('trust proxy', 1);
@@ -50,6 +66,9 @@ export function createApp({ logger, publicFilesUrl, ...deps }: AppDeps): Express
 
   const api = express.Router();
   api.use('/health', healthRoutes(deps));
+  api.use(originCheck(appUrl));
+  api.use(rateLimit({ limit: 300, windowMs: 60_000 }, byIp));
+  api.use(accountRoutes({ accounts, appUrl, limits: authLimits }));
   app.use('/api/v1', api);
 
   app.use(notFoundHandler);

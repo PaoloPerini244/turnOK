@@ -2,6 +2,10 @@ import { pino } from 'pino';
 import request from 'supertest';
 import { describe, expect, it } from 'vitest';
 import { createApp } from './app.ts';
+import type { AccountsService } from './modules/accounts/service.ts';
+
+// Estos tests no tocan las cuentas.
+const noAccounts = { accounts: {} as AccountsService, appUrl: 'http://localhost:5180' };
 
 const logger = pino({ level: 'silent' });
 const up = () => Promise.resolve();
@@ -9,7 +13,7 @@ const down = () => Promise.reject(new Error('sin conexión'));
 
 describe('API base', () => {
   it('GET /api/v1/health/live responde OK sin tocar la base', async () => {
-    const app = createApp({ logger, checkDatabase: down });
+    const app = createApp({ ...noAccounts, logger, checkDatabase: down });
     const res = await request(app).get('/api/v1/health/live');
     expect(res.status).toBe(200);
     expect(res.body).toEqual({ status: 'OK' });
@@ -17,13 +21,15 @@ describe('API base', () => {
   });
 
   it('GET /api/v1/health/ready responde OK si la base responde', async () => {
-    const res = await request(createApp({ logger, checkDatabase: up })).get('/api/v1/health/ready');
+    const res = await request(createApp({ ...noAccounts, logger, checkDatabase: up })).get(
+      '/api/v1/health/ready',
+    );
     expect(res.status).toBe(200);
     expect(res.body).toEqual({ status: 'OK', database: 'UP' });
   });
 
   it('GET /api/v1/health/ready responde 503 con el formato de error si la base no responde', async () => {
-    const res = await request(createApp({ logger, checkDatabase: down })).get(
+    const res = await request(createApp({ ...noAccounts, logger, checkDatabase: down })).get(
       '/api/v1/health/ready',
     );
     expect(res.status).toBe(503);
@@ -32,13 +38,15 @@ describe('API base', () => {
   });
 
   it('una ruta inexistente responde 404 con el formato común', async () => {
-    const res = await request(createApp({ logger, checkDatabase: up })).get('/api/v1/nada');
+    const res = await request(createApp({ ...noAccounts, logger, checkDatabase: up })).get(
+      '/api/v1/nada',
+    );
     expect(res.status).toBe(404);
     expect(res.body.error).toMatchObject({ code: 'NOT_FOUND', message: 'No encontrado' });
   });
 
   it('un JSON mal formado responde 400 sin detalles internos', async () => {
-    const res = await request(createApp({ logger, checkDatabase: up }))
+    const res = await request(createApp({ ...noAccounts, logger, checkDatabase: up }))
       .post('/api/v1/health/live')
       .set('Content-Type', 'application/json')
       .send('{mal');
@@ -48,7 +56,12 @@ describe('API base', () => {
 
   it('manda las cabeceras de seguridad y no revela Express', async () => {
     const res = await request(
-      createApp({ logger, checkDatabase: up, publicFilesUrl: 'https://pub-123.r2.dev' }),
+      createApp({
+        ...noAccounts,
+        logger,
+        checkDatabase: up,
+        publicFilesUrl: 'https://pub-123.r2.dev',
+      }),
     ).get('/api/v1/health/live');
     expect(res.headers['x-powered-by']).toBeUndefined();
     expect(res.headers['x-content-type-options']).toBe('nosniff');
@@ -60,7 +73,7 @@ describe('API base', () => {
   });
 
   it('reusa un X-Request-Id válido y descarta uno inválido', async () => {
-    const app = createApp({ logger, checkDatabase: up });
+    const app = createApp({ ...noAccounts, logger, checkDatabase: up });
     const id = '0193a4b2-7c1d-7e2f-8a3b-4c5d6e7f8a9b';
     const ok = await request(app).get('/api/v1/health/live').set('X-Request-Id', id);
     expect(ok.headers['x-request-id']).toBe(id);
