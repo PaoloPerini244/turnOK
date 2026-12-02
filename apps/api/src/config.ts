@@ -41,6 +41,22 @@ const envSchema = z
     R2_PUBLIC_BASE_URL: optional.pipe(z.url({ protocol: /^https$/ }).optional()),
   })
   .superRefine((env, ctx) => {
+    // Fallar cerrado: una APP_URL con https es un ambiente público y tiene que correr como
+    // producción (si no, los mails con enlaces irían al log y R2 sería opcional).
+    if (new URL(env.APP_URL).protocol === 'https:' && env.NODE_ENV !== 'production') {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['NODE_ENV'],
+        message: 'tiene que ser production con una APP_URL https',
+      });
+    }
+    if (env.NODE_ENV === 'production' && env.MAIL_PROVIDER !== 'gmail') {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['MAIL_PROVIDER'],
+        message: 'en producción tiene que ser gmail',
+      });
+    }
     if (env.MAIL_PROVIDER === 'gmail' || env.NODE_ENV === 'production') {
       for (const key of ['SMTP_USER', 'SMTP_PASS'] as const) {
         if (!env[key]) ctx.addIssue({ code: 'custom', path: [key], message: 'es obligatoria' });

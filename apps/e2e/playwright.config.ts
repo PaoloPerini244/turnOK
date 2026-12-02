@@ -23,7 +23,7 @@ export default defineConfig({
     {
       name: 'API',
       command: 'pnpm --filter @turnok/api start',
-      url: 'http://localhost:3100/api/v1/health',
+      url: 'http://localhost:3100/api/v1/health/live',
       reuseExistingServer: !process.env.CI,
       env: {
         NODE_ENV: 'test',

@@ -33,6 +33,13 @@ describe('loadConfig', () => {
     expect(() => loadConfig({ ...base, NODE_ENV: 'production' })).toThrow(/SMTP_USER[\s\S]*R2_/);
   });
 
+  it('falla cerrado: https exige producción y producción exige Gmail', () => {
+    expect(() => loadConfig({ ...base, APP_URL: 'https://turnok.example' })).toThrow(/NODE_ENV/);
+    expect(() =>
+      loadConfig({ ...base, NODE_ENV: 'production', MAIL_PROVIDER: 'ethereal' }),
+    ).toThrow(/MAIL_PROVIDER/);
+  });
+
   it('si se carga una variable de R2, exige todas', () => {
     expect(() => loadConfig({ ...base, R2_ACCOUNT_ID: 'abc' })).toThrow(/R2_BUCKET_PRIVATE/);
   });
