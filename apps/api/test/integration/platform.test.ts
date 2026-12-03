@@ -151,7 +151,7 @@ describe('negocios y cuentas (Hito 18)', () => {
       timezone: 'America/Argentina/Buenos_Aires',
     });
     expect(created.status).toBe(201);
-    businessId = (created.body as { id: string }).id;
+    businessId = (created.body as { business: { id: string } }).business.id;
     await db.updateTable('users').set({ phone }).where('email', '=', ownerEmail).execute();
   });
 
