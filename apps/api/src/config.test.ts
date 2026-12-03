@@ -42,6 +42,32 @@ describe('loadConfig', () => {
     ).toThrow(/MAIL_PROVIDER/);
   });
 
+  it('gmail-api exige sus tres claves y no las de SMTP', () => {
+    const prod = {
+      ...base,
+      NODE_ENV: 'production',
+      PROXY_SECRET: 'p'.repeat(32),
+      MFA_KEY: 'm'.repeat(32),
+      S3_ENDPOINT: 'https://s3.example',
+      S3_REGION: 'us-east-1',
+      S3_ACCESS_KEY_ID: 'id',
+      S3_SECRET_ACCESS_KEY: 'secret',
+      S3_BUCKET_PUBLIC: 'pub',
+      S3_BUCKET_PRIVATE: 'priv',
+      S3_PUBLIC_BASE_URL: 'https://files.example',
+      MAIL_PROVIDER: 'gmail-api',
+    };
+    expect(() => loadConfig(prod)).toThrow(/GMAIL_CLIENT_ID[\s\S]*GMAIL_REFRESH_TOKEN/);
+    expect(() => loadConfig(prod)).not.toThrow(/SMTP_USER/);
+    const config = loadConfig({
+      ...prod,
+      GMAIL_CLIENT_ID: 'cid',
+      GMAIL_CLIENT_SECRET: 'csecret',
+      GMAIL_REFRESH_TOKEN: '1//refresh',
+    });
+    expect(config.MAIL_PROVIDER).toBe('gmail-api');
+  });
+
   it('si se carga una variable de S3, exige todas', () => {
     expect(() => loadConfig({ ...base, S3_ENDPOINT: 'https://s3.example' })).toThrow(
       /S3_BUCKET_PRIVATE/,

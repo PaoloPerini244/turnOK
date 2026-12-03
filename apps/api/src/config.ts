@@ -34,9 +34,13 @@ const envSchema = z
     PROXY_SECRET: secret.optional(),
     /** Cifra los secretos del segundo factor (TOTP) en la base; obligatoria en producción. */
     MFA_KEY: secret.optional(),
-    MAIL_PROVIDER: z.enum(['ethereal', 'gmail']).default('ethereal'),
+    /** `gmail-api` manda por HTTPS: Render free bloquea los puertos SMTP (D55). */
+    MAIL_PROVIDER: z.enum(['ethereal', 'gmail', 'gmail-api']).default('ethereal'),
     SMTP_USER: optional,
     SMTP_PASS: optional,
+    GMAIL_CLIENT_ID: optional,
+    GMAIL_CLIENT_SECRET: optional,
+    GMAIL_REFRESH_TOKEN: optional,
     MAIL_FROM: z.string().min(1).default('turnOK <no-reply@turnok.local>'),
     S3_ENDPOINT: optional.pipe(z.url({ protocol: /^https$/ }).optional()),
     S3_REGION: optional,
@@ -56,11 +60,11 @@ const envSchema = z
         message: 'tiene que ser production con una APP_URL https',
       });
     }
-    if (env.NODE_ENV === 'production' && env.MAIL_PROVIDER !== 'gmail') {
+    if (env.NODE_ENV === 'production' && env.MAIL_PROVIDER === 'ethereal') {
       ctx.addIssue({
         code: 'custom',
         path: ['MAIL_PROVIDER'],
-        message: 'en producción tiene que ser gmail',
+        message: 'en producción tiene que ser gmail o gmail-api',
       });
     }
     if (env.NODE_ENV === 'production' && !env.MFA_KEY) {
@@ -69,7 +73,15 @@ const envSchema = z
     if (env.NODE_ENV === 'production' && !env.PROXY_SECRET) {
       ctx.addIssue({ code: 'custom', path: ['PROXY_SECRET'], message: 'es obligatoria' });
     }
-    if (env.MAIL_PROVIDER === 'gmail' || env.NODE_ENV === 'production') {
+    if (env.MAIL_PROVIDER === 'gmail-api') {
+      for (const key of [
+        'GMAIL_CLIENT_ID',
+        'GMAIL_CLIENT_SECRET',
+        'GMAIL_REFRESH_TOKEN',
+      ] as const) {
+        if (!env[key]) ctx.addIssue({ code: 'custom', path: [key], message: 'es obligatoria' });
+      }
+    } else if (env.MAIL_PROVIDER === 'gmail' || env.NODE_ENV === 'production') {
       for (const key of ['SMTP_USER', 'SMTP_PASS'] as const) {
         if (!env[key]) ctx.addIssue({ code: 'custom', path: [key], message: 'es obligatoria' });
       }

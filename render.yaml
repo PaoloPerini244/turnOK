@@ -19,8 +19,9 @@ services:
         value: production
       - key: LOG_LEVEL
         value: info
+      # API de Gmail por HTTPS: Render free bloquea los puertos SMTP (D55).
       - key: MAIL_PROVIDER
-        value: gmail
+        value: gmail-api
       # Los valores se cargan a mano en el panel de Render (nunca en el repo).
       - key: APP_URL
         sync: false
@@ -38,9 +39,11 @@ services:
       # Cifra los segundos factores: si se pierde, nadie puede entrar con su código (guardala aparte).
       - key: MFA_KEY
         sync: false
-      - key: SMTP_USER
+      - key: GMAIL_CLIENT_ID
         sync: false
-      - key: SMTP_PASS
+      - key: GMAIL_CLIENT_SECRET
+        sync: false
+      - key: GMAIL_REFRESH_TOKEN
         sync: false
       - key: MAIL_FROM
         sync: false

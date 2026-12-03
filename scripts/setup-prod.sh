@@ -30,8 +30,10 @@ APP_URL=$APP_URL
 CRON_SECRET=$(openssl rand -base64 33 | tr -d '\n')
 PROXY_SECRET=$(openssl rand -base64 33 | tr -d '\n')
 MAIL_FROM="turnOK <COMPLETAR@gmail.com>"
-SMTP_USER=COMPLETAR@gmail.com
-SMTP_PASS=COMPLETAR_contraseña_de_aplicación
+# API de Gmail (D55): cliente OAuth de Google Cloud y refresh token del OAuth Playground.
+GMAIL_CLIENT_ID=COMPLETAR.apps.googleusercontent.com
+GMAIL_CLIENT_SECRET=COMPLETAR
+GMAIL_REFRESH_TOKEN=COMPLETAR_1//…
 # Credencial de Neon «turnok-api» (proyecto turnok-prod › Settings › Credentials, storage:read y write).
 S3_ACCESS_KEY_ID=COMPLETAR_nak_live_…
 S3_SECRET_ACCESS_KEY=COMPLETAR_nsk_live_…
