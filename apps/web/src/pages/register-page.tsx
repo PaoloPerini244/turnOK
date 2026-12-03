@@ -1,5 +1,5 @@
 import { emailSchema, nameSchema, passwordSchema, type RegisterInput } from '@turnok/shared';
-import { Alert, Button, Form, Input, Result } from 'antd';
+import { Alert, Button, Form, Input, Result, Typography } from 'antd';
 import { Link } from 'react-router';
 import { useRegister } from '../api/accounts.ts';
 import { fieldErrorsOf, showFieldErrors } from '../api/client.ts';
@@ -62,6 +62,9 @@ export function RegisterPage() {
         <Button type="primary" htmlType="submit" block loading={register.isPending}>
           Crear cuenta
         </Button>
+        <Typography.Paragraph type="secondary" style={{ marginTop: 12, marginBottom: 0 }}>
+          Al crear la cuenta aceptás la <Link to="/privacidad">política de privacidad</Link>.
+        </Typography.Paragraph>
       </Form>
     </AuthCard>
   );

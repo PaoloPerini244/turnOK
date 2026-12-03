@@ -26,3 +26,15 @@ test('descargar mis datos y borrar la cuenta', async ({ page, request }) => {
   await login(page, client.email);
   await expect(page.getByText('Mail o contraseña incorrectos')).toBeVisible();
 });
+
+test('la política de privacidad se abre desde el registro y desde el pie', async ({ page }) => {
+  await page.goto('/registro');
+  await page.getByRole('link', { name: 'política de privacidad' }).click();
+  await expect(page).toHaveURL(/\/privacidad$/);
+  await expect(page.getByRole('heading', { name: 'Política de privacidad' })).toBeVisible();
+  await expect(page.getByText('Ley 25.326').first()).toBeVisible();
+
+  await page.goto('/');
+  await page.getByRole('contentinfo').getByRole('link', { name: 'Privacidad' }).click();
+  await expect(page).toHaveURL(/\/privacidad$/);
+});

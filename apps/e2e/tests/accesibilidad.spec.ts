@@ -22,7 +22,14 @@ async function expectAccessible(page: Page) {
 
 test('pantallas públicas', async ({ page, request }) => {
   const business = await bookableBusiness(request);
-  for (const path of ['/', '/entrar', '/registro', '/recuperar-clave', `/${business.slug}`]) {
+  for (const path of [
+    '/',
+    '/entrar',
+    '/registro',
+    '/recuperar-clave',
+    '/privacidad',
+    `/${business.slug}`,
+  ]) {
     await page.goto(path);
     await expect(page.locator('#root')).not.toBeEmpty();
     await expect(page.locator('.ant-spin-spinning')).toHaveCount(0);
