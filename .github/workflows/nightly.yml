@@ -82,7 +82,9 @@ jobs:
     if: ${{ !cancelled() && needs.backup.result != 'failure' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    environment: production
+    # Environment propio sin aprobación (solo `main`): si pidiera aprobación, la demo no se
+    # reiniciaría sola de noche y sus cuentas perderían `mfa_exempt` (D53).
+    environment: demo-seed
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
