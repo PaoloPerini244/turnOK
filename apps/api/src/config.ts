@@ -34,13 +34,16 @@ const envSchema = z
     PROXY_SECRET: secret.optional(),
     /** Cifra los secretos del segundo factor (TOTP) en la base; obligatoria en producción. */
     MFA_KEY: secret.optional(),
-    /** `gmail-api` manda por HTTPS: Render free bloquea los puertos SMTP (D55). */
-    MAIL_PROVIDER: z.enum(['ethereal', 'gmail', 'gmail-api']).default('ethereal'),
+    /** `gmail-api` y `resend` mandan por HTTPS: Render free bloquea los puertos SMTP (D55, D56). */
+    MAIL_PROVIDER: z.enum(['ethereal', 'gmail', 'gmail-api', 'resend']).default('ethereal'),
     SMTP_USER: optional,
     SMTP_PASS: optional,
     GMAIL_CLIENT_ID: optional,
     GMAIL_CLIENT_SECRET: optional,
     GMAIL_REFRESH_TOKEN: optional,
+    RESEND_API_KEY: optional,
+    /** A dónde van las respuestas a los mails (el remitente es un no-reply del dominio). */
+    MAIL_REPLY_TO: optional.pipe(z.email().optional()),
     MAIL_FROM: z.string().min(1).default('turnOK <no-reply@turnok.local>'),
     S3_ENDPOINT: optional.pipe(z.url({ protocol: /^https$/ }).optional()),
     S3_REGION: optional,
@@ -64,7 +67,7 @@ const envSchema = z
       ctx.addIssue({
         code: 'custom',
         path: ['MAIL_PROVIDER'],
-        message: 'en producción tiene que ser gmail o gmail-api',
+        message: 'en producción tiene que ser resend, gmail-api o gmail',
       });
     }
     if (env.NODE_ENV === 'production' && !env.MFA_KEY) {
@@ -73,7 +76,11 @@ const envSchema = z
     if (env.NODE_ENV === 'production' && !env.PROXY_SECRET) {
       ctx.addIssue({ code: 'custom', path: ['PROXY_SECRET'], message: 'es obligatoria' });
     }
-    if (env.MAIL_PROVIDER === 'gmail-api') {
+    if (env.MAIL_PROVIDER === 'resend') {
+      if (!env.RESEND_API_KEY) {
+        ctx.addIssue({ code: 'custom', path: ['RESEND_API_KEY'], message: 'es obligatoria' });
+      }
+    } else if (env.MAIL_PROVIDER === 'gmail-api') {
       for (const key of [
         'GMAIL_CLIENT_ID',
         'GMAIL_CLIENT_SECRET',

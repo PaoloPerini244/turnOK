@@ -23,6 +23,8 @@ type MailConfig = Pick<
   | 'GMAIL_CLIENT_ID'
   | 'GMAIL_CLIENT_SECRET'
   | 'GMAIL_REFRESH_TOKEN'
+  | 'RESEND_API_KEY'
+  | 'MAIL_REPLY_TO'
 >;
 
 /** Dominio de los usuarios de la demo pública: sus mails no salen, van al log. */
@@ -30,6 +32,17 @@ export const demoMailDomain = '@demo.turnok';
 
 export function createMailSender(config: MailConfig, logger: Logger): MailSender {
   const { MAIL_PROVIDER, SMTP_USER, SMTP_PASS, MAIL_FROM } = config;
+  if (MAIL_PROVIDER === 'resend') {
+    if (!config.RESEND_API_KEY) throw new Error('resend necesita RESEND_API_KEY');
+    return skipDemoMails(
+      createResendSender({
+        apiKey: config.RESEND_API_KEY,
+        from: MAIL_FROM,
+        replyTo: config.MAIL_REPLY_TO,
+      }),
+      logger,
+    );
+  }
   if (MAIL_PROVIDER === 'gmail-api') {
     const { GMAIL_CLIENT_ID, GMAIL_CLIENT_SECRET, GMAIL_REFRESH_TOKEN } = config;
     if (!GMAIL_CLIENT_ID || !GMAIL_CLIENT_SECRET || !GMAIL_REFRESH_TOKEN) {
@@ -68,7 +81,7 @@ export function skipDemoMails(sender: MailSender, logger: Logger): MailSender {
 }
 
 function createSmtpSender(
-  MAIL_PROVIDER: Exclude<MailConfig['MAIL_PROVIDER'], 'gmail-api'>,
+  MAIL_PROVIDER: Exclude<MailConfig['MAIL_PROVIDER'], 'gmail-api' | 'resend'>,
   SMTP_USER: string,
   SMTP_PASS: string,
   MAIL_FROM: string,
@@ -115,7 +128,8 @@ export interface GmailApiOptions {
 
 const gmailTokenUrl = 'https://oauth2.googleapis.com/token';
 const gmailSendUrl = 'https://gmail.googleapis.com/gmail/v1/users/me/messages/send';
-const gmailTimeoutMs = 15_000;
+/** Tope de cada llamada a un proveedor por HTTP: si no responde, el trabajo falla y se reintenta. */
+const httpTimeoutMs = 15_000;
 
 /**
  * Manda por la API de Gmail (HTTPS), porque Render free bloquea los puertos SMTP (D55).
@@ -139,7 +153,7 @@ export function createGmailApiSender(
         refresh_token: options.refreshToken,
         grant_type: 'refresh_token',
       }),
-      signal: AbortSignal.timeout(gmailTimeoutMs),
+      signal: AbortSignal.timeout(httpTimeoutMs),
     });
     if (!response.ok) {
       throw new Error(
@@ -162,12 +176,55 @@ export function createGmailApiSender(
           'content-type': 'application/json',
         },
         body: JSON.stringify({ raw }),
-        signal: AbortSignal.timeout(gmailTimeoutMs),
+        signal: AbortSignal.timeout(httpTimeoutMs),
       });
       if (!response.ok) {
         if (response.status === 401) token = undefined;
         throw new Error(
           `Gmail: no se pudo mandar el mail (${response.status}) ${await response.text()}`,
+        );
+      }
+    },
+  };
+}
+
+export interface ResendOptions {
+  apiKey: string;
+  from: string;
+  replyTo?: string | undefined;
+}
+
+const resendSendUrl = 'https://api.resend.com/emails';
+
+/**
+ * Manda por la API de Resend (HTTPS) desde el dominio propio, con SPF, DKIM y DMARC (D56).
+ * Sin SDK: un POST con el mensaje en JSON, como el resto de los proveedores por HTTP.
+ */
+export function createResendSender(
+  options: ResendOptions,
+  fetchFn: typeof fetch = fetch,
+): MailSender {
+  return {
+    async send(mail) {
+      const response = await fetchFn(resendSendUrl, {
+        method: 'POST',
+        headers: {
+          authorization: `Bearer ${options.apiKey}`,
+          'content-type': 'application/json',
+        },
+        body: JSON.stringify({
+          from: options.from,
+          to: [mail.to],
+          subject: mail.subject,
+          text: mail.text,
+          html: mail.html,
+          ...(options.replyTo ? { reply_to: options.replyTo } : {}),
+        }),
+        signal: AbortSignal.timeout(httpTimeoutMs),
+      });
+      if (!response.ok) {
+        throw new Error(
+          `Resend: no se pudo mandar el mail (${response.status}) ${await response.text()}`,
         );
       }
     },

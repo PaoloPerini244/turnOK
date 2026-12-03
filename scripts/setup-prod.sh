@@ -29,16 +29,16 @@ if [ ! -f "$ENV_FILE" ]; then
 APP_URL=$APP_URL
 CRON_SECRET=$(openssl rand -base64 33 | tr -d '\n')
 PROXY_SECRET=$(openssl rand -base64 33 | tr -d '\n')
-MAIL_FROM="turnOK <COMPLETAR@gmail.com>"
-# API de Gmail (D55): cliente OAuth de Google Cloud y refresh token del OAuth Playground.
-GMAIL_CLIENT_ID=COMPLETAR.apps.googleusercontent.com
-GMAIL_CLIENT_SECRET=COMPLETAR
-GMAIL_REFRESH_TOKEN=COMPLETAR_1//…
+MAIL_PROVIDER=resend
+MAIL_FROM="turnOK <no-reply@turnok.paoloperini.dev>"
+MAIL_REPLY_TO=turnoknk@gmail.com
+# Resend (D56): API key de envío (Resend › API Keys, «Sending access»).
+RESEND_API_KEY=COMPLETAR_re_…
 # Credencial de Neon «turnok-api» (proyecto turnok-prod › Settings › Credentials, storage:read y write).
 S3_ACCESS_KEY_ID=COMPLETAR_nak_live_…
 S3_SECRET_ACCESS_KEY=COMPLETAR_nsk_live_…
 EOF
-  echo "✔ $ENV_FILE creado (completá Gmail y la credencial de archivos antes de pegarlo en Render)"
+  echo "✔ $ENV_FILE creado (completá Resend y la credencial de archivos antes de pegarlo en Render)"
 fi
 value() { grep "^$1=" "$ENV_FILE" | cut -d= -f2-; }
 

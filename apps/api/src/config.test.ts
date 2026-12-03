@@ -68,6 +68,30 @@ describe('loadConfig', () => {
     expect(config.MAIL_PROVIDER).toBe('gmail-api');
   });
 
+  it('resend exige RESEND_API_KEY y no las de SMTP ni Gmail', () => {
+    const prod = {
+      ...base,
+      NODE_ENV: 'production',
+      PROXY_SECRET: 'p'.repeat(32),
+      MFA_KEY: 'm'.repeat(32),
+      S3_ENDPOINT: 'https://s3.example',
+      S3_REGION: 'us-east-1',
+      S3_ACCESS_KEY_ID: 'id',
+      S3_SECRET_ACCESS_KEY: 'secret',
+      S3_BUCKET_PUBLIC: 'pub',
+      S3_BUCKET_PRIVATE: 'priv',
+      S3_PUBLIC_BASE_URL: 'https://files.example',
+      MAIL_PROVIDER: 'resend',
+    };
+    expect(() => loadConfig(prod)).toThrow(/RESEND_API_KEY/);
+    expect(() => loadConfig(prod)).not.toThrow(/SMTP_USER|GMAIL_CLIENT_ID/);
+    expect(() =>
+      loadConfig({ ...prod, RESEND_API_KEY: 're_x', MAIL_REPLY_TO: 'no-es-mail' }),
+    ).toThrow(/MAIL_REPLY_TO/);
+    const config = loadConfig({ ...prod, RESEND_API_KEY: 're_x', MAIL_REPLY_TO: 'a@b.com' });
+    expect(config.MAIL_PROVIDER).toBe('resend');
+  });
+
   it('si se carga una variable de S3, exige todas', () => {
     expect(() => loadConfig({ ...base, S3_ENDPOINT: 'https://s3.example' })).toThrow(
       /S3_BUCKET_PRIVATE/,
