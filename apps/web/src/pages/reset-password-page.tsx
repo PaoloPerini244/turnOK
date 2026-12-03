@@ -79,6 +79,13 @@ export function ResetPasswordPage() {
               type="error"
               showIcon
               title={reset.error.message}
+              description={
+                // El enlace es de un solo uso: si ya se cambió desde otra pestaña o el celular, alcanza con entrar.
+                <>
+                  Si ya la cambiaste con este enlace, <Link to="/entrar">entrá</Link> con la
+                  contraseña nueva.
+                </>
+              }
               action={<Link to="/recuperar-clave">Pedir otro</Link>}
             />
           </Form.Item>

@@ -58,6 +58,30 @@ test('«Revisá tu mail» sigue sola cuando el mail se confirma en otro disposit
   await expect(page.getByText('Mail confirmado')).toBeVisible();
 });
 
+test('abrir el enlace de confirmación ya usado no deja trabado a nadie', async ({ page }) => {
+  // Sin sesión (otro navegador): explica que alcanza con entrar.
+  await page.goto('/verificar-mail?token=enlace-ya-usado');
+  await expect(page.getByText('No pudimos confirmar tu mail')).toBeVisible();
+  await expect(page.getByText('desde otro dispositivo')).toBeVisible();
+  await page.getByRole('button', { name: 'Entrar' }).click();
+  await expect(page).toHaveURL(/\/entrar$/);
+
+  // Confirmó en el celular y después abre el mismo mail en la PC, que ya entró sola.
+  const email = newEmail();
+  await page.goto('/registro');
+  await page.getByLabel('Nombre').fill('Persona E2E');
+  await page.getByLabel('Mail').fill(email);
+  await page.getByLabel('Contraseña').fill(password);
+  await page.getByRole('button', { name: 'Crear cuenta' }).click();
+  await expect(page.getByText('Revisá tu mail')).toBeVisible();
+  await confirmEmail(email);
+  await expect(page).toHaveURL(/\/cuenta$/, { timeout: 15_000 });
+  await page.goto('/verificar-mail?token=enlace-ya-usado');
+  await expect(page.getByText('Tu mail ya está confirmado')).toBeVisible();
+  await page.getByRole('button', { name: 'Ir a Mi cuenta' }).click();
+  await expect(page).toHaveURL(/\/cuenta$/);
+});
+
 test('«Revisá tu mail» avisa de Spam y reenvía el mail sin sesión', async ({ page }) => {
   const email = newEmail();
   await page.goto('/registro');
