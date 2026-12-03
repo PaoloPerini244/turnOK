@@ -50,7 +50,8 @@ export async function apiRequest<T = void>(
     throw new ApiError(res.status, 'INTERNAL_ERROR', 'Algo salió mal. Probá de nuevo.');
   }
   if (!schema) return undefined as T;
-  return schema.parse(await res.json());
+  // 204 sin cuerpo: lo decide el esquema (por ejemplo, uno `optional()`).
+  return schema.parse(res.status === 204 ? undefined : await res.json());
 }
 
 /** Baja un archivo de la API pasando cabeceras (un enlace común no puede mandarlas). */

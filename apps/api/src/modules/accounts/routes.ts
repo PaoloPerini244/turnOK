@@ -58,6 +58,8 @@ export const defaultAuthLimits = {
   mailsPerAccount: { limit: 10, windowMs: HOUR },
   registerPerIp: { limit: 5, windowMs: HOUR },
   linkPerIp: { limit: 10, windowMs: MINUTE },
+  // «Revisá tu mail» pregunta cada 3 s si ya se confirmó.
+  signupWaitPerIp: { limit: 60, windowMs: MINUTE },
   resendPerUser: { limit: 3, windowMs: HOUR },
   // Reenvío sin sesión: por IP y por mail (además de mailsPerAccount).
   resendPerIp: { limit: 10, windowMs: HOUR },
@@ -87,6 +89,11 @@ export const sessionCookieName = (appUrl: string) =>
 /** Cookie que recuerda el dispositivo, para avisar de inicios de sesión desde uno nuevo. */
 const deviceCookieName = (appUrl: string) =>
   new URL(appUrl).protocol === 'https:' ? '__Host-did' : 'did';
+
+/** Cookie de la ventana que creó la cuenta, para seguir sola cuando se confirme el mail. */
+const signupCookieName = (appUrl: string) =>
+  new URL(appUrl).protocol === 'https:' ? '__Host-signup' : 'signup';
+const SIGNUP_COOKIE_TTL_MS = 24 * HOUR;
 
 /** Cookie del desafío entre la contraseña y el código del segundo factor. */
 const challengeCookieName = (appUrl: string) =>
@@ -159,6 +166,7 @@ export function accountRoutes({
   const cookieName = sessionCookieName(appUrl);
   const deviceCookie = deviceCookieName(appUrl);
   const challengeCookie = challengeCookieName(appUrl);
+  const signupCookie = signupCookieName(appUrl);
   const clear = (res: Response, name: string) =>
     res.clearCookie(name, { ...cookieOptions, maxAge: undefined });
   const setSession = (res: Response, session: OpenedSession) => {
@@ -200,9 +208,28 @@ export function accountRoutes({
     rateLimit('mailsPerAccount', limits.mailsPerAccount, byBodyEmail),
     async (req, res) => {
       const input = registerInputSchema.parse(req.body);
-      await accounts.register(input);
+      const { wait } = await accounts.register(input);
       // Siempre igual: no revela si el mail ya tenía cuenta (el mail le avisa al dueño).
+      res.cookie(signupCookie, wait, { ...cookieOptions, maxAge: SIGNUP_COOKIE_TTL_MS });
       res.sendStatus(202);
+    },
+  );
+
+  // «Revisá tu mail» pregunta cada tanto: cuando el mail se confirma (en cualquier dispositivo),
+  // esta ventana entra sola. Mientras tanto, 204.
+  router.post(
+    '/auth/register/continue',
+    rateLimit('signupWaitPerIp', limits.signupWaitPerIp, byIp),
+    async (req, res) => {
+      const wait = readCookie(req.headers.cookie, signupCookie);
+      const session = wait ? await accounts.resumeSignup(wait, meta(req)) : null;
+      if (!session) {
+        res.sendStatus(204);
+        return;
+      }
+      clear(res, signupCookie);
+      setSession(res, session);
+      res.json(await meOf(session.user));
     },
   );
 

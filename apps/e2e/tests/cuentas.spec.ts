@@ -41,6 +41,23 @@ test('crear cuenta, salir y volver a entrar', async ({ page }) => {
   await expect(page.getByText(email).first()).toBeVisible();
 });
 
+test('«Revisá tu mail» sigue sola cuando el mail se confirma en otro dispositivo', async ({
+  page,
+}) => {
+  const email = newEmail();
+  await page.goto('/registro');
+  await page.getByLabel('Nombre').fill('Persona E2E');
+  await page.getByLabel('Mail').fill(email);
+  await page.getByLabel('Contraseña').fill(password);
+  await page.getByRole('button', { name: 'Crear cuenta' }).click();
+  await expect(page.getByText('Revisá tu mail')).toBeVisible();
+
+  // Como abrir el enlace en el celular: la base marca el mail confirmado y esta ventana entra.
+  await confirmEmail(email);
+  await expect(page).toHaveURL(/\/cuenta$/, { timeout: 15_000 });
+  await expect(page.getByText('Mail confirmado')).toBeVisible();
+});
+
 test('«Revisá tu mail» avisa de Spam y reenvía el mail sin sesión', async ({ page }) => {
   const email = newEmail();
   await page.goto('/registro');

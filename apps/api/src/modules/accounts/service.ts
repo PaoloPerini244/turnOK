@@ -341,10 +341,15 @@ export function createAccountsService(deps: AccountsDeps) {
      * Misma respuesta exista o no la cuenta (no revela qué mails están registrados): la cuenta
      * nueva recibe el enlace para confirmar el mail y la que ya existe, un aviso. La sesión
      * empieza al confirmar el mail, así «registrarse y entrar» tampoco lo revela.
+     *
+     * Devuelve la espera de esta ventana (`resumeSignup`): con la cuenta nueva se guarda; con
+     * una que ya existía es un token cualquiera que nunca sirve, porque quien se registró no es
+     * necesariamente el dueño.
      */
     async register(input: z.output<typeof registerInputSchema>) {
       await assertNotPwned(input.password);
       const passwordHash = await hashPassword(input.password);
+      const wait = newToken();
       await db
         .transaction()
         .execute(async (trx) => {
@@ -352,6 +357,12 @@ export function createAccountsService(deps: AccountsDeps) {
             email: input.email,
             name: input.name,
             password_hash: passwordHash,
+          });
+          await repo.insertEmailToken(trx, {
+            user_id: user.id,
+            purpose: 'signup_wait',
+            token_hash: hash(wait),
+            expires_at: new Date(now().getTime() + VERIFY_EMAIL_TTL_MS),
           });
           await queue.send(trx, jobs.verificationRequested, { userId: user.id });
         })
@@ -362,6 +373,22 @@ export function createAccountsService(deps: AccountsDeps) {
             .execute((trx) => queue.send(trx, jobs.registeredAgain, { email: input.email }));
         });
       sendQueuedMails();
+      return { wait };
+    },
+
+    /**
+     * La ventana que creó la cuenta abre la sesión cuando el mail ya se confirmó (también desde
+     * otro dispositivo): tiene la contraseña recién elegida y el mail probó ser del dueño.
+     */
+    async resumeSignup(wait: string, meta: RequestMeta): Promise<OpenedSession | null> {
+      const opened = await db.transaction().execute(async (trx) => {
+        const userId = await repo.consumeSignupWait(trx, hash(wait), now());
+        const row = userId ? await repo.findUserById(trx, userId) : undefined;
+        return row ? { row, token: await startSession(trx, row.id, meta) } : null;
+      });
+      if (!opened) return null;
+      const { row, token } = opened;
+      return { user: toUser(row), token, deviceToken: await recordLogin(row.id, meta) };
     },
 
     /** Confirma el mail y abre la sesión: abrir el enlace prueba que el mail es suyo. */

@@ -156,6 +156,30 @@ export const useVerifyEmail = () =>
     apiRequest('/auth/verify-email', { method: 'POST', body: { token }, schema: meSchema }),
   );
 
+/**
+ * «Revisá tu mail» pregunta cada 3 s si el mail ya se confirmó (en cualquier dispositivo): cuando
+ * sí, la API abre la sesión en esta ventana y devuelve la cuenta.
+ */
+export const useSignupContinue = (enabled: boolean) => {
+  const queryClient = useQueryClient();
+  return useQuery({
+    queryKey: ['signup-continue'],
+    enabled,
+    queryFn: async () => {
+      const me = await apiRequest('/auth/register/continue', {
+        method: 'POST',
+        schema: meSchema.optional(),
+      });
+      if (me) queryClient.setQueryData(meKey, me);
+      return me ?? null;
+    },
+    refetchInterval: (query) => (query.state.data ? false : 3000),
+    // El mail se suele abrir en otra pestaña o en el celular: esta ventana queda de fondo.
+    refetchIntervalInBackground: true,
+    gcTime: 0,
+  });
+};
+
 export const useResendVerification = () =>
   useMutation({
     mutationFn: () => apiRequest('/auth/resend-verification', { method: 'POST' }),

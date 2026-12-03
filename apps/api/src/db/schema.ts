@@ -74,7 +74,7 @@ export interface SessionsTable {
   created_at: DefaultTimestamp;
 }
 
-export type EmailTokenPurpose = 'verify_email' | 'reset_password';
+export type EmailTokenPurpose = 'verify_email' | 'reset_password' | 'signup_wait';
 
 export interface EmailTokensTable {
   id: Generated<string>;

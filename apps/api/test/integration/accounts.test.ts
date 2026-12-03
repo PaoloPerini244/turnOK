@@ -59,7 +59,9 @@ async function linkTokenSentTo(email: string, path: string) {
 async function signUp(email: string, name = 'Ana') {
   const res = await request(app).post('/api/v1/auth/register').send({ name, email, password });
   expect(res.status).toBe(202);
-  expect(res.headers['set-cookie']).toBeUndefined();
+  // Sin sesión: solo la cookie que deja seguir a esta ventana cuando se confirme el mail.
+  expect(String(res.headers['set-cookie'])).not.toMatch(/sid=/);
+  expect(String(res.headers['set-cookie'])).toMatch(/signup=.*HttpOnly/i);
   return res;
 }
 
@@ -126,6 +128,47 @@ describe('registro y verificación de mail', () => {
       .send({ name: 'Ana', email: newEmail(), password: leakedPassword });
     expect(leaked.status).toBe(422);
     expect(leaked.body.error.details[0].path).toEqual(['password']);
+  });
+
+  it('la ventana que creó la cuenta sigue sola cuando el mail se confirma en otro dispositivo', async () => {
+    const email = newEmail();
+    const pc = request.agent(app);
+    expect(
+      (await pc.post('/api/v1/auth/register').send({ name: 'Ana', email, password })).status,
+    ).toBe(202);
+    // Mientras no se confirma, la ventana espera.
+    expect((await pc.post('/api/v1/auth/register/continue')).status).toBe(204);
+
+    const phone = request.agent(app);
+    const token = await linkTokenSentTo(email, '/verificar-mail');
+    expect((await phone.post('/api/v1/auth/verify-email').send({ token })).status).toBe(200);
+
+    const res = await pc.post('/api/v1/auth/register/continue');
+    expect(res.status).toBe(200);
+    expect(res.body.user).toMatchObject({ email, emailVerified: true });
+    expect(String(res.headers['set-cookie'])).toMatch(/sid=/);
+    expect((await pc.get('/api/v1/me')).status).toBe(200);
+    // Sirve una sola vez, y sin la cookie de esa ventana no se entra.
+    expect((await pc.post('/api/v1/auth/register/continue')).status).toBe(204);
+    expect((await request(app).post('/api/v1/auth/register/continue')).status).toBe(204);
+  });
+
+  it('registrarse con un mail ajeno no deja entrar a esa ventana cuando el dueño confirma', async () => {
+    const email = newEmail();
+    const owner = request.agent(app);
+    await owner.post('/api/v1/auth/register').send({ name: 'Ana', email, password });
+    const intruder = request.agent(app);
+    const again = await intruder
+      .post('/api/v1/auth/register')
+      .send({ name: 'Otra', email, password: 'otra clave bastante larga' });
+    // Misma respuesta que una cuenta nueva.
+    expect(again.status).toBe(202);
+    expect(String(again.headers['set-cookie'])).toMatch(/signup=/);
+
+    const token = await linkTokenSentTo(email, '/verificar-mail');
+    expect((await request(app).post('/api/v1/auth/verify-email').send({ token })).status).toBe(200);
+    expect((await intruder.post('/api/v1/auth/register/continue')).status).toBe(204);
+    expect((await owner.post('/api/v1/auth/register/continue')).status).toBe(200);
   });
 
   it('registrarse otra vez sin haber confirmado manda un enlace nuevo y vence el anterior', async () => {
