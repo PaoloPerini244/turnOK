@@ -1,6 +1,6 @@
 import { CalendarOutlined, FileDoneOutlined, ShopOutlined } from '@ant-design/icons';
 import { useQuery } from '@tanstack/react-query';
-import { Badge, Button, Card, Col, Flex, Row, Typography, theme } from 'antd';
+import { Button, Card, Col, Flex, Row, Typography, theme } from 'antd';
 import { useNavigate } from 'react-router';
 import { useMe } from '../api/accounts.ts';
 import { fetchHealthReady } from '../api/health.ts';
@@ -28,13 +28,8 @@ export function HomePage() {
   const me = useMe();
   const navigate = useNavigate();
   const { token } = theme.useToken();
-  const health = useQuery({ queryKey: ['health', 'ready'], queryFn: fetchHealthReady, retry: 1 });
-
-  const status = health.isPending
-    ? { status: 'processing' as const, text: 'Consultando la API…' }
-    : health.isSuccess
-      ? { status: 'success' as const, text: 'API y base de datos funcionando' }
-      : { status: 'error' as const, text: 'La API o la base no responden' };
+  // Sin mostrar nada: despierta la API (Render duerme sin uso) mientras se lee la portada.
+  useQuery({ queryKey: ['health', 'ready'], queryFn: fetchHealthReady, retry: 1 });
 
   return (
     <AppShell>
@@ -77,9 +72,6 @@ export function HomePage() {
             </Col>
           ))}
         </Row>
-        <Flex justify="center">
-          <Badge status={status.status} text={status.text} />
-        </Flex>
       </Flex>
     </AppShell>
   );
