@@ -17,3 +17,9 @@ export function zodRule(schema: z.ZodType): FormRule {
 export function safeNext(next: string | null) {
   return next?.startsWith('/') && !next.startsWith('//') ? next : '/cuenta';
 }
+
+/** `paolo@gmail.com` → `pa•••@gmail.com`: alcanza para reconocerlo sin mostrarlo entero. */
+export function maskEmail(email: string) {
+  const [user = '', domain = ''] = email.split('@');
+  return `${user.slice(0, Math.min(2, Math.max(1, user.length - 1)))}•••@${domain}`;
+}

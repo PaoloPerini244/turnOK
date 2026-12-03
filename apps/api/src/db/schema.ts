@@ -21,6 +21,7 @@ export interface UsersTable {
   totp_pending_secret: string | null;
   totp_pending_expires_at: Timestamp | null;
   mfa_exempt: ColumnType<boolean, boolean | undefined, boolean>;
+  email_mfa_enabled_at: Timestamp | null;
   created_at: DefaultTimestamp;
   updated_at: DefaultTimestamp;
 }
@@ -40,6 +41,19 @@ export interface LoginChallengesTable {
   attempts: ColumnType<number, number | undefined, number>;
   expires_at: Timestamp;
   created_at: DefaultTimestamp;
+}
+
+export type MfaEmailPurpose = 'login' | 'setup';
+
+export interface MfaEmailCodesTable {
+  user_id: string;
+  purpose: MfaEmailPurpose;
+  code_hash: string | null;
+  expires_at: Timestamp | null;
+  attempts: ColumnType<number, number | undefined, number>;
+  sent_at: Timestamp;
+  window_started_at: Timestamp;
+  sends_in_window: ColumnType<number, number | undefined, number>;
 }
 
 export interface KnownLoginsTable {
@@ -351,6 +365,7 @@ export interface Database {
   email_tokens: EmailTokensTable;
   recovery_codes: RecoveryCodesTable;
   login_challenges: LoginChallengesTable;
+  mfa_email_codes: MfaEmailCodesTable;
   known_logins: KnownLoginsTable;
   businesses: BusinessesTable;
   files: FilesTable;

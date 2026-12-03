@@ -74,8 +74,19 @@ export const loginMfaInputSchema = z.object({
 });
 export type LoginMfaInput = z.input<typeof loginMfaInputSchema>;
 
-/** Respuesta del login cuando la cuenta tiene segundo factor: falta el código. */
-export const mfaChallengeSchema = z.object({ mfaRequired: z.literal(true) });
+/** Cómo se pide el segundo factor: app autenticadora (recomendado) o código por mail. */
+export const mfaMethodSchema = z.enum(['totp', 'email']);
+export type MfaMethod = z.infer<typeof mfaMethodSchema>;
+
+/**
+ * Respuesta del login cuando la cuenta tiene segundo factor: falta el código. Con `email`, el
+ * código ya salió para el mail de la cuenta.
+ */
+export const mfaChallengeSchema = z.object({
+  mfaRequired: z.literal(true),
+  method: mfaMethodSchema,
+});
+export type MfaChallenge = z.infer<typeof mfaChallengeSchema>;
 
 /** Activar el segundo factor pide la contraseña (si no, una sesión robada lo usaría para dejar afuera al dueño). */
 export const mfaSetupInputSchema = z.object({ password: z.string().min(1).max(200) });
@@ -98,6 +109,9 @@ export const recoveryCodesSchema = z.object({ recoveryCodes: z.array(z.string())
 
 export const mfaStatusSchema = z.object({
   enabled: z.boolean(),
+  method: mfaMethodSchema.nullable(),
+  /** Falso para quien administra la plataforma: ahí solo vale la app. */
+  emailAllowed: z.boolean(),
   /** Administra un negocio: no lo puede desactivar. */
   required: z.boolean(),
   recoveryCodesLeft: z.number().int(),
@@ -114,7 +128,9 @@ export const userSchema = z.object({
   name: z.string(),
   phone: z.string().nullable(),
   emailVerified: z.boolean(),
+  /** Con cualquiera de los dos métodos. */
   mfaEnabled: z.boolean(),
+  mfaMethod: mfaMethodSchema.nullable(),
 });
 export type User = z.infer<typeof userSchema>;
 

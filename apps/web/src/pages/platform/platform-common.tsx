@@ -11,8 +11,23 @@ export function Loading() {
   );
 }
 
-/** Error de una lectura del panel; sin segundo factor, cómo activarlo. */
+/** Error de una lectura del panel; sin segundo factor (o con el del mail), cómo arreglarlo. */
 export function PlatformError({ error }: { error: Error }) {
+  if (error instanceof ApiError && error.code === 'MFA_APP_REQUIRED') {
+    return (
+      <Alert
+        type="warning"
+        showIcon
+        title="El panel de la plataforma pide la app autenticadora"
+        description={
+          <>
+            Tu segundo factor es por mail. Cambialo a la app en{' '}
+            <Link to="/cuenta#seguridad">Mi cuenta</Link>.
+          </>
+        }
+      />
+    );
+  }
   return error instanceof ApiError && error.code === 'MFA_REQUIRED' ? (
     <Alert
       type="warning"

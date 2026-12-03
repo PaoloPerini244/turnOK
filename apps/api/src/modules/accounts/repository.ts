@@ -1,5 +1,5 @@
 import type { Kysely } from 'kysely';
-import type { Database, EmailTokenPurpose } from '../../db/schema.ts';
+import type { Database, EmailTokenPurpose, MfaEmailPurpose } from '../../db/schema.ts';
 
 type Db = Kysely<Database>;
 
@@ -10,6 +10,7 @@ const userColumns = [
   'users.phone',
   'users.email_verified_at',
   'users.totp_enabled_at',
+  'users.email_mfa_enabled_at',
   'users.mfa_exempt',
 ] as const;
 
@@ -153,6 +154,7 @@ export function findTotp(db: Db, userId: string) {
       'totp_last_step',
       'totp_pending_secret',
       'totp_pending_expires_at',
+      'email_mfa_enabled_at',
     ])
     .where('id', '=', userId)
     .executeTakeFirst();
@@ -176,6 +178,7 @@ export async function enableTotp(db: Db, userId: string, sealed: string, step: n
       totp_last_step: step,
       totp_pending_secret: null,
       totp_pending_expires_at: null,
+      email_mfa_enabled_at: null,
       updated_at: at,
     })
     .where('id', '=', userId)
@@ -185,10 +188,124 @@ export async function enableTotp(db: Db, userId: string, sealed: string, step: n
 export async function disableTotp(db: Db, userId: string, at: Date) {
   await db
     .updateTable('users')
-    .set({ totp_secret: null, totp_enabled_at: null, totp_last_step: null, updated_at: at })
+    .set({
+      totp_secret: null,
+      totp_enabled_at: null,
+      totp_last_step: null,
+      email_mfa_enabled_at: null,
+      updated_at: at,
+    })
     .where('id', '=', userId)
     .execute();
   await db.deleteFrom('recovery_codes').where('user_id', '=', userId).execute();
+  await db.deleteFrom('mfa_email_codes').where('user_id', '=', userId).execute();
+}
+
+/** Pasa al código por mail (y deja de usar la app, si la tenía). */
+export async function enableEmailMfa(db: Db, userId: string, at: Date) {
+  await db
+    .updateTable('users')
+    .set({
+      email_mfa_enabled_at: at,
+      totp_secret: null,
+      totp_enabled_at: null,
+      totp_last_step: null,
+      totp_pending_secret: null,
+      totp_pending_expires_at: null,
+      updated_at: at,
+    })
+    .where('id', '=', userId)
+    .execute();
+}
+
+/** Envíos del código por mail: lo que hace falta para el límite (uno por minuto, 5 por hora). */
+export function findEmailCodeSends(db: Db, userId: string, purpose: MfaEmailPurpose) {
+  return db
+    .selectFrom('mfa_email_codes')
+    .select(['sent_at', 'window_started_at', 'sends_in_window'])
+    .where('user_id', '=', userId)
+    .where('purpose', '=', purpose)
+    .forUpdate()
+    .executeTakeFirst();
+}
+
+/** Anota un envío; el código lo pone después el trabajo de la cola (`storeEmailCode`). */
+export async function recordEmailCodeSend(
+  db: Db,
+  row: {
+    user_id: string;
+    purpose: MfaEmailPurpose;
+    sent_at: Date;
+    window_started_at: Date;
+    sends_in_window: number;
+  },
+) {
+  await db
+    .insertInto('mfa_email_codes')
+    .values(row)
+    .onConflict((oc) =>
+      oc.columns(['user_id', 'purpose']).doUpdateSet({
+        sent_at: row.sent_at,
+        window_started_at: row.window_started_at,
+        sends_in_window: row.sends_in_window,
+      }),
+    )
+    .execute();
+}
+
+/** Código nuevo (el anterior deja de servir), con los intentos en cero. */
+export async function storeEmailCode(
+  db: Db,
+  userId: string,
+  purpose: MfaEmailPurpose,
+  codeHash: string,
+  expiresAt: Date,
+) {
+  await db
+    .updateTable('mfa_email_codes')
+    .set({ code_hash: codeHash, expires_at: expiresAt, attempts: 0 })
+    .where('user_id', '=', userId)
+    .where('purpose', '=', purpose)
+    .execute();
+}
+
+/** Suma un intento y devuelve el hash vigente, o nada si venció o se gastaron los intentos. */
+export async function useEmailCodeAttempt(
+  db: Db,
+  userId: string,
+  purpose: MfaEmailPurpose,
+  maxAttempts: number,
+  now: Date,
+) {
+  const row = await db
+    .updateTable('mfa_email_codes')
+    .set((eb) => ({ attempts: eb('attempts', '+', 1) }))
+    .where('user_id', '=', userId)
+    .where('purpose', '=', purpose)
+    .where('code_hash', 'is not', null)
+    .where('expires_at', '>', now)
+    .where('attempts', '<', maxAttempts)
+    .returning('code_hash')
+    .executeTakeFirst();
+  return row?.code_hash ?? undefined;
+}
+
+/** Gasta el código (un solo uso): solo uno de dos pedidos a la vez con el mismo código lo logra. */
+export async function consumeEmailCode(
+  db: Db,
+  userId: string,
+  purpose: MfaEmailPurpose,
+  codeHash: string,
+) {
+  const row = await db
+    .updateTable('mfa_email_codes')
+    .set({ code_hash: null, expires_at: null })
+    .where('user_id', '=', userId)
+    .where('purpose', '=', purpose)
+    .where('code_hash', '=', codeHash)
+    .returning('user_id')
+    .executeTakeFirst();
+  return row !== undefined;
 }
 
 /**

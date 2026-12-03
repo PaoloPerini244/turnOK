@@ -6,6 +6,8 @@ export const errorCodes = [
   'UNAUTHENTICATED',
   // Un administrador sin segundo factor: tiene que activarlo antes de usar el panel.
   'MFA_REQUIRED',
+  // El panel de la plataforma solo acepta la app autenticadora (no el código por mail).
+  'MFA_APP_REQUIRED',
   'FORBIDDEN',
   'NOT_FOUND',
   'CONFLICT',

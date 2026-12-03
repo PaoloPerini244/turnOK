@@ -13,6 +13,7 @@ import {
   verifyEmailInputSchema,
   type Me,
   type Membership,
+  type MfaChallenge,
   type MfaStatus,
 } from '@turnok/shared';
 import {
@@ -63,6 +64,8 @@ export const defaultAuthLimits = {
   resendPerEmail: { limit: 3, windowMs: HOUR },
   // Activar, desactivar y regenerar códigos: contra probar códigos con una sesión robada.
   mfaPerUser: { limit: 10, windowMs: HOUR },
+  // «Reenviar» el código por mail, por IP (por cuenta lo limita la tabla: 1 por minuto, 5 por hora).
+  mfaResendPerIp: { limit: 10, windowMs: HOUR },
 } satisfies Record<string, RateLimitRule>;
 export type AuthLimits = typeof defaultAuthLimits;
 
@@ -101,6 +104,13 @@ export interface AccountRoutesDeps {
   /** Está en `PLATFORM_ADMINS`: `/me` lo avisa y el segundo factor pasa a ser obligatorio. */
   isPlatformAdmin?: (email: string) => boolean;
 }
+
+const appRequired = () =>
+  new AppError(
+    403,
+    'MFA_APP_REQUIRED',
+    'Administrás la plataforma: el segundo factor tiene que ser con la app autenticadora.',
+  );
 
 const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
@@ -248,7 +258,8 @@ export function accountRoutes({
           ...cookieOptions,
           maxAge: CHALLENGE_COOKIE_TTL_MS,
         });
-        res.json({ mfaRequired: true });
+        const body: MfaChallenge = { mfaRequired: true, method: result.method };
+        res.json(body);
         return;
       }
       setSession(res, result);
@@ -284,6 +295,24 @@ export function accountRoutes({
       clear(res, challengeCookie);
       setSession(res, session);
       res.json(await meOf(session.user));
+    },
+  );
+
+  // «Reenviar» desde la pantalla del código por mail: otro código con el mismo desafío.
+  router.post(
+    '/auth/login/mfa/resend',
+    rateLimit('mfaResendPerIp', limits.mfaResendPerIp, byIp),
+    async (req, res) => {
+      const challenge = readCookie(req.headers.cookie, challengeCookie);
+      if (!challenge) {
+        throw new AppError(
+          400,
+          'BAD_REQUEST',
+          'Pasó mucho tiempo o hubo muchos intentos. Volvé a entrar.',
+        );
+      }
+      await accounts.resendLoginCode(challenge);
+      res.sendStatus(202);
     },
   );
 
@@ -328,7 +357,11 @@ export function accountRoutes({
   router.get('/me/mfa', requireAuth, async (_req, res) => {
     const auth = authOf(res);
     const status = await accounts.mfaStatus(auth.user.id);
-    const body: MfaStatus = { ...status, required: await mfaRequired(auth) };
+    const body: MfaStatus = {
+      ...status,
+      required: await mfaRequired(auth),
+      emailAllowed: !isPlatformAdmin(auth.user.email),
+    };
     res.json(body);
   });
 
@@ -347,6 +380,38 @@ export function accountRoutes({
     const { code } = mfaCodeInputSchema.parse(req.body);
     const { user, token } = authOf(res);
     res.json({ recoveryCodes: await accounts.enableMfa(user, code, token) });
+  });
+
+  // Código por mail. La plataforma solo acepta la app: ahí no se puede elegir el mail.
+  router.post(
+    '/me/mfa/email/start',
+    requireAuth,
+    rateLimit('loginPerIp', limits.loginPerIp, byIp),
+    mfaPerUser,
+    async (req, res) => {
+      const { password } = mfaSetupInputSchema.parse(req.body);
+      const { user } = authOf(res);
+      if (isPlatformAdmin(user.email)) {
+        throw appRequired();
+      }
+      await accounts.startEmailMfa(user, password);
+      res.sendStatus(202);
+    },
+  );
+
+  router.post('/me/mfa/email/enable', requireAuth, mfaPerUser, async (req, res) => {
+    const { code } = mfaCodeInputSchema.parse(req.body);
+    const { user, token } = authOf(res);
+    if (isPlatformAdmin(user.email)) {
+      throw appRequired();
+    }
+    res.json({ recoveryCodes: await accounts.enableEmailMfa(user, code, token) });
+  });
+
+  // Con el mail activo, un código para desactivar o regenerar los de recuperación.
+  router.post('/me/mfa/email/code', requireAuth, mfaPerUser, async (_req, res) => {
+    await accounts.sendAccountCode(authOf(res).user);
+    res.sendStatus(202);
   });
 
   router.post(

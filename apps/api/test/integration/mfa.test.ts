@@ -111,7 +111,7 @@ describe('entrar con segundo factor', () => {
     const { email, agent: first } = await person();
     const { secret } = await enable(first);
     const { agent, res } = await passwordStep(email);
-    expect(res.body).toEqual({ mfaRequired: true });
+    expect(res.body).toEqual({ mfaRequired: true, method: 'totp' });
     expect(String(res.headers['set-cookie'])).not.toMatch(/(^|,\s*)sid=/);
     expect((await agent.get('/api/v1/me')).status).toBe(401);
 
@@ -173,7 +173,7 @@ describe('entrar con segundo factor', () => {
     const res = await request(app)
       .post('/api/v1/auth/login')
       .send({ email, password: 'otra clave bien larga' });
-    expect(res.body).toEqual({ mfaRequired: true });
+    expect(res.body).toEqual({ mfaRequired: true, method: 'totp' });
   });
 
   it('desactivar pide contraseña y código; después se entra sin código', async () => {
