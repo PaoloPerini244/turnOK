@@ -21,6 +21,7 @@ import { ServicesSection } from './pages/panel/services-section.tsx';
 import { SettingsSection } from './pages/panel/settings-section.tsx';
 import { TeamSection } from './pages/panel/team-section.tsx';
 import { TimeOffSection } from './pages/panel/time-off-section.tsx';
+import { PrivacyPage } from './pages/privacy-page.tsx';
 import { RegisterPage } from './pages/register-page.tsx';
 import { ResetPasswordPage } from './pages/reset-password-page.tsx';
 import { VerifyEmailPage } from './pages/verify-email-page.tsx';
@@ -38,6 +39,7 @@ export const router = createBrowserRouter([
   { path: '/invitacion', element: <AcceptInvitationPage /> },
   { path: '/mis-turnos', element: <MyBookingsPage /> },
   { path: '/turnos/ver', element: <BookingTokenPage /> },
+  { path: '/privacidad', element: <PrivacyPage /> },
   {
     path: '/panel/:businessId',
     element: <PanelPage />,

@@ -140,6 +140,11 @@ export function AppShell({
           <div style={maxWidth ? { maxWidth, margin: '0 auto' } : undefined}>{children}</div>
         </Layout.Content>
       </Layout>
+      <Layout.Footer style={{ textAlign: 'center', padding: '12px 16px' }}>
+        <Typography.Text type="secondary">
+          turnOK · <Link to="/privacidad">Privacidad</Link>
+        </Typography.Text>
+      </Layout.Footer>
       {nav && isMobile && (
         <Drawer
           placement="left"

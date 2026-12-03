@@ -24,7 +24,7 @@ export function AuthCard({ title, children, footer }: AuthCardProps) {
 
   return (
     <AppShell maxWidth={960} guestActions={false}>
-      <Row gutter={[48, 24]} align="middle" style={{ minHeight: 'calc(100vh - 96px)' }}>
+      <Row gutter={[48, 24]} align="middle" style={{ minHeight: 'calc(100vh - 144px)' }}>
         <Col xs={0} md={12}>
           <Flex
             vertical
