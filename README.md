@@ -7,11 +7,11 @@
 ![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black)
 ![Ant Design](https://img.shields.io/badge/Ant%20Design-6-1677FF?logo=antdesign&logoColor=white)
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-Neon-4169E1?logo=postgresql&logoColor=white)
-[![Demo](https://img.shields.io/badge/demo-turnok.pages.dev-F38020?logo=cloudflare&logoColor=white)](https://turnok.pages.dev)
+[![Demo](https://img.shields.io/badge/demo-turnok.paoloperini.dev-F38020?logo=cloudflare&logoColor=white)](https://turnok.paoloperini.dev)
 
 Sistema de turnos online **multi-negocio**: cualquier negocio (peluquería, consultorio, taller) se registra y tiene su propia página para que sus clientes saquen turno.
 
-**[Ver la demo](https://turnok.pages.dev)** · [Página de un negocio](https://turnok.pages.dev/peluqueria-demo)
+**[Ver la demo](https://turnok.paoloperini.dev)** · [Página de un negocio](https://turnok.paoloperini.dev/peluqueria-demo)
 
 <!-- GIF del recorrido: reservar → subir comprobante → aprobar (docs/demo.gif) -->
 
@@ -27,7 +27,7 @@ Sistema de turnos online **multi-negocio**: cualquier negocio (peluquería, cons
 
 ## Demo
 
-En <https://turnok.pages.dev> (la API duerme cuando no se usa: el primer pedido puede tardar unos segundos). Usuarios de prueba, todos con la contraseña `turnok-demo-2026` (también aparecen como botones en la pantalla de login):
+En <https://turnok.paoloperini.dev> (la API duerme cuando no se usa: el primer pedido puede tardar unos segundos). Usuarios de prueba, todos con la contraseña `turnok-demo-2026` (también aparecen como botones en la pantalla de login):
 
 | Rol            | Mail                   |
 | -------------- | ---------------------- |

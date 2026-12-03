@@ -11,7 +11,7 @@
 set -euo pipefail
 
 API_ORIGIN="${1:-https://turnok-api.onrender.com}"
-APP_URL=https://turnok.pages.dev
+APP_URL=https://turnok.paoloperini.dev
 NEON_PROJECT_ID=hidden-mud-46917444
 CLOUDFLARE_ACCOUNT_ID=222a4696e49c94ba3f41e7db6a639396
 REPO=PaoloPerini244/turnOK
