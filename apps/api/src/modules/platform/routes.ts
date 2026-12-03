@@ -1,5 +1,7 @@
+import { platformListQuerySchema } from '@turnok/shared';
 import { Router, type RequestHandler } from 'express';
 import { AppError } from '../../http/errors.ts';
+import { idParam } from '../../http/params.ts';
 import { rateLimit } from '../../http/rate-limit.ts';
 import { authOf } from '../accounts/routes.ts';
 import type { PlatformService } from './service.ts';
@@ -50,6 +52,22 @@ export function platformRoutes({
 
   router.get('/summary', async (_req, res) => {
     res.json(await platform.summary(authOf(res).user.id));
+  });
+
+  router.get('/businesses', async (req, res) => {
+    const query = platformListQuerySchema.parse(req.query);
+    res.json(await platform.businesses(authOf(res).user.id, query));
+  });
+
+  router.get('/businesses/:id', async (req, res) => {
+    const business = await platform.business(authOf(res).user.id, idParam(req, 'id'));
+    if (!business) throw notFound();
+    res.json(business);
+  });
+
+  router.get('/users', async (req, res) => {
+    const query = platformListQuerySchema.parse(req.query);
+    res.json(await platform.users(authOf(res).user.id, query));
   });
 
   return router;

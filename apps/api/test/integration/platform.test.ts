@@ -1,5 +1,11 @@
 import { randomUUID } from 'node:crypto';
-import { platformSummarySchema } from '@turnok/shared';
+import {
+  platformBusinessRowSchema,
+  platformBusinessSchema,
+  platformPageSchema,
+  platformSummarySchema,
+  platformUserRowSchema,
+} from '@turnok/shared';
 import { sql } from 'kysely';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -24,6 +30,8 @@ const nextCode = (secret: string) => {
 const adminEmail = `plataforma-${randomUUID()}@example.com`;
 let queue: JobQueue;
 let app: ReturnType<typeof buildTestApp>['app'];
+/** Sesión del administrador de la plataforma, con segundo factor (la abre el primer describe). */
+let admin: ReturnType<typeof request.agent>;
 
 beforeAll(async () => {
   queue = await createJobQueue(url, logger);
@@ -98,6 +106,7 @@ describe('quién entra al panel de la plataforma', () => {
     expect(blocked.body).toMatchObject({ error: { code: 'MFA_REQUIRED' } });
 
     await enableMfa(agent);
+    admin = agent;
     const res = await agent.get('/api/v1/platform/summary');
     expect(res.status).toBe(200);
     expect(res.headers['cache-control']).toBe('no-store');
@@ -121,6 +130,110 @@ describe('quién entra al panel de la plataforma', () => {
     // Nada que cambie datos.
     expectHidden(await agent.post('/api/v1/platform/summary').send({}));
     expectHidden(await agent.delete('/api/v1/platform/summary'));
+  });
+});
+
+describe('negocios y cuentas (Hito 18)', () => {
+  const slug = `listado-${randomUUID().slice(0, 8)}`;
+  const phone = '1155559876';
+  let ownerEmail: string;
+  let businessId: string;
+  let ownerAgent: ReturnType<typeof request.agent>;
+
+  beforeAll(async () => {
+    const owner = await person();
+    ownerEmail = owner.email;
+    ownerAgent = owner.agent;
+    await enableMfa(owner.agent);
+    const created = await owner.agent.post('/api/v1/businesses').send({
+      name: 'Peluquería Listada',
+      slug,
+      timezone: 'America/Argentina/Buenos_Aires',
+    });
+    expect(created.status).toBe(201);
+    businessId = (created.body as { business: { id: string } }).business.id;
+    await db.updateTable('users').set({ phone }).where('email', '=', ownerEmail).execute();
+  });
+
+  it('lista negocios con búsqueda y conteos, sin datos personales de más', async () => {
+    const res = await admin.get(`/api/v1/platform/businesses?query=${slug.toUpperCase()}`);
+    expect(res.status).toBe(200);
+    const { data, nextCursor } = platformPageSchema(platformBusinessRowSchema).parse(res.body);
+    expect(nextCursor).toBeNull();
+    expect(data).toEqual([
+      expect.objectContaining({ id: businessId, slug, ownerEmail, members: 1, archived: false }),
+    ]);
+    expect(JSON.stringify(res.body)).not.toContain(phone);
+    // Por el mail del dueño también aparece.
+    const byOwner = await admin.get(`/api/v1/platform/businesses?query=${ownerEmail}`);
+    expect((byOwner.body as { data: { id: string }[] }).data.map((b) => b.id)).toEqual([
+      businessId,
+    ]);
+  });
+
+  it('pagina por cursor sin repetir filas y rechaza cursores inválidos', async () => {
+    const first = await admin.get('/api/v1/platform/businesses?limit=1');
+    const page1 = platformPageSchema(platformBusinessRowSchema).parse(first.body);
+    expect(page1.data).toHaveLength(1);
+    expect(page1.nextCursor).not.toBeNull();
+    const second = await admin.get(
+      `/api/v1/platform/businesses?limit=1&cursor=${encodeURIComponent(page1.nextCursor ?? '')}`,
+    );
+    const page2 = platformPageSchema(platformBusinessRowSchema).parse(second.body);
+    expect(page2.data).toHaveLength(1);
+    expect(page2.data[0]?.id).not.toBe(page1.data[0]?.id);
+    expect((await admin.get('/api/v1/platform/users?cursor=x')).status).toBe(422);
+    expect((await admin.get('/api/v1/platform/businesses?limit=500')).status).toBe(422);
+  });
+
+  it('detalle de un negocio con su equipo y conteos; lo que no existe, 404', async () => {
+    const res = await admin.get(`/api/v1/platform/businesses/${businessId}`);
+    expect(res.status).toBe(200);
+    const business = platformBusinessSchema.parse(res.body);
+    expect(business).toMatchObject({ id: businessId, slug, counts: { customers: 0 } });
+    expect(business.members).toEqual([
+      { email: ownerEmail, role: 'admin', mfa: true, archived: false },
+    ]);
+    expect(JSON.stringify(res.body)).not.toContain(phone);
+    expectHidden(await admin.get(`/api/v1/platform/businesses/${randomUUID()}`));
+    expectHidden(await admin.get('/api/v1/platform/businesses/no-es-un-id'));
+  });
+
+  it('lista cuentas con sus negocios, sin teléfono ni secretos', async () => {
+    const res = await admin.get(`/api/v1/platform/users?query=${encodeURIComponent(ownerEmail)}`);
+    expect(res.status).toBe(200);
+    const { data } = platformPageSchema(platformUserRowSchema).parse(res.body);
+    expect(data).toEqual([
+      expect.objectContaining({
+        email: ownerEmail,
+        verified: true,
+        mfa: true,
+        businesses: [{ id: businessId, name: 'Peluquería Listada', role: 'admin' }],
+      }),
+    ]);
+    expect(data[0]?.lastSeenAt).not.toBeNull();
+    const body = JSON.stringify(res.body);
+    expect(body).not.toContain(phone);
+    expect(body).not.toMatch(/password|totp|secret|hash/i);
+  });
+
+  it('cada lectura queda en la auditoría con la sección y los filtros', async () => {
+    const views = await db
+      .selectFrom('platform_audit_log')
+      .innerJoin('users', 'users.id', 'platform_audit_log.actor_user_id')
+      .select('platform_audit_log.data')
+      .where('users.email', '=', adminEmail)
+      .execute();
+    const data = views.map((v) => v.data);
+    expect(data).toContainEqual({ section: 'businesses', query: slug.toUpperCase() });
+    expect(data).toContainEqual({ section: 'business', businessId });
+    expect(data).toContainEqual({ section: 'users', query: ownerEmail });
+  });
+
+  it('para el dueño del negocio (y sin sesión) las listas no existen', async () => {
+    expectHidden(await ownerAgent.get('/api/v1/platform/users'));
+    expectHidden(await ownerAgent.get(`/api/v1/platform/businesses/${businessId}`));
+    expectHidden(await request(app).get(`/api/v1/platform/businesses/${businessId}`));
   });
 });
 

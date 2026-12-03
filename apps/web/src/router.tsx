@@ -42,6 +42,9 @@ export const router = createBrowserRouter([
   { path: '/turnos/ver', element: <BookingTokenPage /> },
   { path: '/privacidad', element: <PrivacyPage /> },
   { path: '/plataforma', element: <PlatformPage /> },
+  { path: '/plataforma/negocios', element: <PlatformPage section="businesses" /> },
+  { path: '/plataforma/negocios/:id', element: <PlatformPage section="business" /> },
+  { path: '/plataforma/cuentas', element: <PlatformPage section="users" /> },
   {
     path: '/panel/:businessId',
     element: <PanelPage />,

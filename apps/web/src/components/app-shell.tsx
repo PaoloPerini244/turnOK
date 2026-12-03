@@ -278,7 +278,13 @@ export function PersonShell({ children }: { children: ReactNode }) {
   ];
 
   return (
-    <AppShell nav={{ items, selectedKey: pathname, onSelect: (key) => void navigate(key) }}>
+    <AppShell
+      nav={{
+        items,
+        selectedKey: pathname.startsWith('/plataforma') ? '/plataforma' : pathname,
+        onSelect: (key) => void navigate(key),
+      }}
+    >
       {children}
     </AppShell>
   );
