@@ -29,7 +29,10 @@ const noAccounts = {
   } as unknown as PaymentsService,
   files: { purgeOrphans: () => Promise.resolve(0) } as FilesCleanup,
   privacy: {} as PrivacyService,
-  platform: {} as PlatformService,
+  platform: {
+    record: () => Promise.resolve(),
+    purgeEvents: () => Promise.resolve(0),
+  } as unknown as PlatformService,
   cronSecret: 's'.repeat(32),
   drainQueue: () => Promise.resolve(),
   appUrl: 'http://localhost:5180',
@@ -128,6 +131,7 @@ describe('API base', () => {
       expiredSessions: 4,
       orphanFiles: 0,
       oldReceipts: 0,
+      oldPlatformEvents: 0,
     });
   });
 

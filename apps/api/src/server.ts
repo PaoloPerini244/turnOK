@@ -107,7 +107,7 @@ const app = createApp({
   payments,
   files: createFilesCleanup({ db, logger, storage }),
   privacy: createPrivacyService({ db, logger, storage }),
-  platform: createPlatformService({ db }),
+  platform: createPlatformService({ db, logger, version: process.env.RENDER_GIT_COMMIT }),
   platformAdmins: config.PLATFORM_ADMINS,
   cronSecret: config.CRON_SECRET,
   drainQueue: () => queue.drain(),

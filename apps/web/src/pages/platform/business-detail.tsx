@@ -33,6 +33,7 @@ function Detail({ data }: { data: PlatformBusiness }) {
       <Link to="/plataforma/negocios">← Negocios</Link>
       <Card
         size="small"
+        extra={<Link to={`/plataforma/auditoria?negocio=${data.id}`}>Ver auditoría</Link>}
         title={
           <Flex gap="small" align="center" wrap>
             {data.name}

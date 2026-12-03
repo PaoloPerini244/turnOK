@@ -12,6 +12,7 @@ import type { Database } from '../../db/schema.ts';
 import { AppError } from '../../http/errors.ts';
 import type { MailSender } from '../notifications/mail.ts';
 import type { JobQueue } from '../notifications/queue.ts';
+import { recordPlatformEvent } from '../platform/events.ts';
 import { describeDevice, networkOf } from './devices.ts';
 import {
   alreadyRegisteredMail,
@@ -172,6 +173,7 @@ export function createAccountsService(deps: AccountsDeps) {
       .transaction()
       .execute((trx) => queue.send(trx, jobs.securityNotice, { userId, event }));
     sendQueuedMails();
+    await recordPlatformEvent(db, logger, `security.${event.kind}`, { userId });
   }
 
   /**
@@ -315,6 +317,7 @@ export function createAccountsService(deps: AccountsDeps) {
       if (!row || !ok || !row.email_verified_at) {
         // Sin el mail (dato personal): la IP alcanza para ver intentos repetidos en los logs.
         logger.warn({ event: 'login_failed', ip: meta.ip }, 'inicio de sesión fallido');
+        await recordPlatformEvent(db, logger, 'login.failed', { userId: row?.id });
         throw new AppError(401, 'UNAUTHENTICATED', 'Mail o contraseña incorrectos');
       }
       // Con segundo factor, la contraseña solo abre un desafío: la sesión llega con el código.
@@ -360,6 +363,7 @@ export function createAccountsService(deps: AccountsDeps) {
       const used = await checkSecondFactor(userId, code, true);
       if (!used) {
         logger.warn({ event: 'mfa_failed', ip: meta.ip }, 'código de segundo factor incorrecto');
+        await recordPlatformEvent(db, logger, 'mfa.failed', { userId });
         throw new AppError(401, 'UNAUTHENTICATED', 'El código no es correcto');
       }
       await repo.deleteChallenge(db, hash(challenge));

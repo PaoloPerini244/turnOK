@@ -8,6 +8,8 @@ export interface CronDeps {
   tasks: Record<string, () => Promise<number>>;
   /** Procesa la cola (los mails que encolaron las tareas). */
   drain: () => Promise<void>;
+  /** Pulso para el panel de la plataforma: cuándo corrió y qué tareas fallaron. */
+  onRun?: (run: { failed: string[] }) => Promise<void>;
 }
 
 const digest = (value: string) => createHash('sha256').update(value).digest();
@@ -17,7 +19,7 @@ const digest = (value: string) => createHash('sha256').update(value).digest();
  * Una tarea que falla no frena a las demás; si alguna falló responde 500 (el Worker lo cuenta
  * como falla) con lo que sí se hizo.
  */
-export function cronRoutes({ cronSecret, tasks, drain }: CronDeps): Router {
+export function cronRoutes({ cronSecret, tasks, drain, onRun }: CronDeps): Router {
   const router = Router();
   router.post('/cron', async (req, res) => {
     const given = req.get('X-Cron-Secret') ?? '';
@@ -35,6 +37,7 @@ export function cronRoutes({ cronSecret, tasks, drain }: CronDeps): Router {
       }
     }
     await drain();
+    await onRun?.({ failed });
     if (failed.length > 0) res.status(500).json({ ...results, failed });
     else res.json(results);
   });

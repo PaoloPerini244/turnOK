@@ -65,7 +65,7 @@ describe('base de datos', () => {
       payments: {} as PaymentsService,
       files: {} as FilesCleanup,
       privacy: {} as PrivacyService,
-      platform: {} as PlatformService,
+      platform: { record: () => Promise.resolve() } as unknown as PlatformService,
       cronSecret: 's'.repeat(32),
       drainQueue: () => Promise.resolve(),
       availability: {} as AvailabilityService,

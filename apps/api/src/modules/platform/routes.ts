@@ -1,4 +1,4 @@
-import { platformListQuerySchema } from '@turnok/shared';
+import { platformAuditQuerySchema, platformListQuerySchema } from '@turnok/shared';
 import { Router, type RequestHandler } from 'express';
 import { AppError } from '../../http/errors.ts';
 import { idParam } from '../../http/params.ts';
@@ -68,6 +68,23 @@ export function platformRoutes({
   router.get('/users', async (req, res) => {
     const query = platformListQuerySchema.parse(req.query);
     res.json(await platform.users(authOf(res).user.id, query));
+  });
+
+  router.get('/security', async (_req, res) => {
+    res.json(await platform.security(authOf(res).user.id));
+  });
+
+  router.get('/audit', async (req, res) => {
+    const query = platformAuditQuerySchema.parse(req.query);
+    res.json(await platform.audit(authOf(res).user.id, query));
+  });
+
+  router.get('/operation', async (_req, res) => {
+    res.json(await platform.operation(authOf(res).user.id));
+  });
+
+  router.get('/privacy', async (_req, res) => {
+    res.json(await platform.privacy(authOf(res).user.id));
   });
 
   return router;

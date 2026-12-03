@@ -1,30 +1,43 @@
 import type { PlatformSummary } from '@turnok/shared';
-import { Card, Col, Flex, Row, Statistic, Tabs, Typography } from 'antd';
-import { lazy, Suspense, type ReactNode } from 'react';
+import { Card, Flex, Tabs, Typography } from 'antd';
+import { lazy, Suspense } from 'react';
 import { Navigate, useNavigate } from 'react-router';
 import { useMe } from '../../api/accounts.ts';
 import { usePlatformSummary } from '../../api/platform.ts';
 import { PersonShell } from '../../components/app-shell.tsx';
 import { NotFoundPage } from '../not-found-page.tsx';
-import { Loading, PlatformError } from './platform-common.tsx';
+import { Block, Loading, PlatformError, Stat } from './platform-common.tsx';
 
 const TrendChart = lazy(() => import('./trend-chart.tsx'));
 const BusinessesSection = lazy(() => import('./businesses-section.tsx'));
 const BusinessDetail = lazy(() => import('./business-detail.tsx'));
 const UsersSection = lazy(() => import('./users-section.tsx'));
+const SecuritySection = lazy(() => import('./security-section.tsx'));
+const AuditSection = lazy(() => import('./audit-section.tsx'));
+const OperationSection = lazy(() => import('./operation-section.tsx'));
+const PrivacySection = lazy(() => import('./privacy-section.tsx'));
 
-export type PlatformSection = 'summary' | 'businesses' | 'business' | 'users';
+export type PlatformSection =
+  'summary' | 'businesses' | 'business' | 'users' | 'security' | 'audit' | 'operation' | 'privacy';
 
 const tabs = [
   { key: '/plataforma', label: 'Resumen' },
   { key: '/plataforma/negocios', label: 'Negocios' },
   { key: '/plataforma/cuentas', label: 'Cuentas' },
+  { key: '/plataforma/seguridad', label: 'Seguridad' },
+  { key: '/plataforma/auditoria', label: 'Auditoría' },
+  { key: '/plataforma/operacion', label: 'Operación' },
+  { key: '/plataforma/privacidad', label: 'Privacidad' },
 ];
 const tabOf: Record<PlatformSection, string> = {
   summary: '/plataforma',
   businesses: '/plataforma/negocios',
   business: '/plataforma/negocios',
   users: '/plataforma/cuentas',
+  security: '/plataforma/seguridad',
+  audit: '/plataforma/auditoria',
+  operation: '/plataforma/operacion',
+  privacy: '/plataforma/privacidad',
 };
 
 /**
@@ -57,6 +70,10 @@ export function PlatformPage({ section = 'summary' }: { section?: PlatformSectio
           {section === 'businesses' && <BusinessesSection />}
           {section === 'business' && <BusinessDetail />}
           {section === 'users' && <UsersSection />}
+          {section === 'security' && <SecuritySection />}
+          {section === 'audit' && <AuditSection />}
+          {section === 'operation' && <OperationSection />}
+          {section === 'privacy' && <PrivacySection />}
         </Suspense>
       </Flex>
     </PersonShell>
@@ -71,22 +88,6 @@ function Summary() {
       {summary.isError && <PlatformError error={summary.error} />}
       {summary.data && <SummaryView data={summary.data} />}
     </Flex>
-  );
-}
-
-function Block({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <Card title={title} size="small">
-      <Row gutter={[16, 16]}>{children}</Row>
-    </Card>
-  );
-}
-
-function Stat({ title, value }: { title: string; value: number }) {
-  return (
-    <Col xs={12} md={6}>
-      <Statistic title={title} value={value} />
-    </Col>
   );
 }
 

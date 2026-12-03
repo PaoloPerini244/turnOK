@@ -1,4 +1,5 @@
-import { Alert, Flex, Spin } from 'antd';
+import { Alert, Card, Col, Flex, Row, Spin, Statistic } from 'antd';
+import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 import { ApiError } from '../../api/client.ts';
 
@@ -21,5 +22,22 @@ export function PlatformError({ error }: { error: Error }) {
     />
   ) : (
     <Alert type="error" showIcon title={error.message} />
+  );
+}
+
+/** Tarjeta con números en fila (dos por renglón en el teléfono, cuatro en la compu). */
+export function Block({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <Card title={title} size="small">
+      <Row gutter={[16, 16]}>{children}</Row>
+    </Card>
+  );
+}
+
+export function Stat({ title, value }: { title: string; value: number | string }) {
+  return (
+    <Col xs={12} md={6}>
+      <Statistic title={title} value={value} />
+    </Col>
   );
 }

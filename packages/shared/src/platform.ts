@@ -130,3 +130,104 @@ export type PlatformUserRow = z.infer<typeof platformUserRowSchema>;
 /** Página de una lista de la plataforma. */
 export const platformPageSchema = <T extends z.ZodType>(item: T) =>
   z.object({ data: z.array(item), nextCursor: z.string().nullable() });
+
+/** Respuesta de `GET /platform/security`. */
+export const platformSecuritySchema = z.object({
+  counts: z.object({
+    loginFailed24h: count,
+    loginFailed7d: count,
+    mfaFailed7d: count,
+    rateLimited7d: count,
+    securityChanges7d: count,
+  }),
+  adminsWithoutMfa: z.array(z.object({ email: z.string(), businesses: count })),
+  recent: z.array(
+    z.object({
+      id: z.string(),
+      kind: z.string(),
+      at: isoDate,
+      email: z.string().nullable(),
+      path: z.string().nullable(),
+    }),
+  ),
+});
+export type PlatformSecurity = z.infer<typeof platformSecuritySchema>;
+
+const isoDay = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Fecha inválida');
+
+/** Query de `GET /platform/audit`: lista por cursor con filtros. */
+export const platformAuditQuerySchema = z.object({
+  scope: z.enum(['business', 'platform']).optional(),
+  action: z
+    .string()
+    .trim()
+    .max(60)
+    .optional()
+    .transform((v) => v || undefined),
+  actor: z
+    .string()
+    .trim()
+    .max(100)
+    .optional()
+    .transform((v) => v || undefined),
+  businessId: z.string().regex(uuidLike, 'Negocio inválido').optional(),
+  /** Días de Argentina, `AAAA-MM-DD`, los dos incluidos. */
+  from: isoDay.optional(),
+  to: isoDay.optional(),
+  cursor: platformCursorSchema.optional(),
+  limit: z.coerce.number().int().min(1).max(50).default(20),
+});
+export type PlatformAuditQuery = z.infer<typeof platformAuditQuerySchema>;
+
+/** Fila de la auditoría: de los negocios, sin los datos (pueden ser de clientes). */
+export const platformAuditRowSchema = z.object({
+  id: z.string(),
+  scope: z.enum(['business', 'platform']),
+  at: isoDate,
+  actorEmail: z.string().nullable(),
+  action: z.string(),
+  businessId: z.string().nullable(),
+  businessName: z.string().nullable(),
+  entityType: z.string().nullable(),
+  data: z.record(z.string(), z.unknown()).nullable(),
+});
+export type PlatformAuditRow = z.infer<typeof platformAuditRowSchema>;
+
+/** Respuesta de `GET /platform/operation`. */
+export const platformOperationSchema = z.object({
+  api: z.object({ version: z.string().nullable(), uptimeSeconds: count }),
+  database: z.object({ sizeBytes: count, filesBytes: count, limitBytes: count }),
+  queue: z.object({ failed7d: count, late: count, active: count }),
+  failedJobs: z.array(z.object({ name: z.string(), at: isoDate, retries: count })),
+  cron: z.object({
+    lastAt: isoDate.nullable(),
+    lastFailed: z.array(z.string()),
+    runs24h: count,
+  }),
+  apiErrors: z.object({ errors24h: count, errors7d: count }),
+  recentErrors: z.array(
+    z.object({
+      id: z.string(),
+      at: isoDate,
+      method: z.string().nullable(),
+      path: z.string().nullable(),
+    }),
+  ),
+  backups: z.enum(['paused', 'active']),
+});
+export type PlatformOperation = z.infer<typeof platformOperationSchema>;
+
+/** Respuesta de `GET /platform/privacy` (Ley 25.326). */
+export const platformPrivacySchema = z.object({
+  exports30: count,
+  deletions30: count,
+  recent: z.array(
+    z.object({
+      id: z.string(),
+      kind: z.enum(['privacy.export', 'privacy.delete']),
+      at: isoDate,
+      email: z.string().nullable(),
+    }),
+  ),
+});
+export type PlatformPrivacy = z.infer<typeof platformPrivacySchema>;

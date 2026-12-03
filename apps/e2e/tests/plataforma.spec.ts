@@ -58,6 +58,20 @@ test('el administrador de la plataforma ve el resumen, los negocios y las cuenta
   // Ningún botón en el detalle: solo mirar.
   await expect(page.locator('main .ant-card').getByRole('button')).toHaveCount(0);
 
+  // Auditoría de ese negocio; sin el filtro, también las lecturas del panel.
+  await page.getByRole('link', { name: 'Ver auditoría' }).click();
+  await expect(page).toHaveURL(/\/plataforma\/auditoria\?negocio=[0-9a-f-]{36}$/);
+  await expect(page.getByText('Un negocio')).toBeVisible();
+  await page.locator('.ant-tag-close-icon').click();
+  await expect(page.getByText('platform.view').first()).toBeVisible();
+
+  await page.getByRole('tab', { name: 'Seguridad' }).click();
+  await expect(page.getByText('Administradores de negocio sin segundo factor')).toBeVisible();
+  await page.getByRole('tab', { name: 'Operación' }).click();
+  await expect(page.getByText('Último pulso del cron')).toBeVisible();
+  await page.getByRole('tab', { name: 'Privacidad' }).click();
+  await expect(page.getByText('Exportaciones de datos')).toBeVisible();
+
   // Otra cuenta: la página no existe y la API responde 404.
   await page.context().clearCookies();
   await account(page.request);

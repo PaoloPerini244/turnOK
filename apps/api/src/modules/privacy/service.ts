@@ -4,6 +4,7 @@ import type { Database } from '../../db/schema.ts';
 import { AppError } from '../../http/errors.ts';
 import { verifyPassword } from '../accounts/passwords.ts';
 import type { FileStorage } from '../files/storage.ts';
+import { recordPlatformEvent } from '../platform/events.ts';
 
 export type PrivacyService = ReturnType<typeof createPrivacyService>;
 
@@ -63,6 +64,7 @@ export function createPrivacyService({ db, logger, storage, now = () => new Date
           .orderBy('k.starts_at', 'desc')
           .execute(),
       ]);
+      await recordPlatformEvent(db, logger, 'privacy.export', { userId });
       return {
         exportedAt: now().toISOString(),
         account: {
@@ -216,6 +218,7 @@ export function createPrivacyService({ db, logger, storage, now = () => new Date
           logger.warn({ err, key: receipt.storage_key }, 'no se pudo borrar un comprobante');
         }
       }
+      await recordPlatformEvent(db, logger, 'privacy.delete');
       logger.info({ receipts: receipts.length }, 'cuenta borrada');
     },
   };
