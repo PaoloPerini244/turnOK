@@ -98,6 +98,8 @@ export interface AccountRoutesDeps {
   requireAuth: RequestHandler;
   /** Negocios de la persona para `/me` (los da el módulo businesses). */
   membershipsOf: (userId: string) => Promise<Membership[]>;
+  /** Está en `PLATFORM_ADMINS`: `/me` lo avisa y el segundo factor pasa a ser obligatorio. */
+  isPlatformAdmin?: (email: string) => boolean;
 }
 
 const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
@@ -139,6 +141,7 @@ export function accountRoutes({
   limitStore,
   requireAuth,
   membershipsOf,
+  isPlatformAdmin = () => false,
 }: AccountRoutesDeps): Router {
   const router = Router();
   const loginDelay = createFailureDelay(limits.loginDelay, limitStore);
@@ -164,11 +167,16 @@ export function accountRoutes({
   const meOf = async (user: Me['user']): Promise<Me> => ({
     user,
     businesses: await membershipsOf(user.id),
+    ...(isPlatformAdmin(user.email) && { platformAdmin: true as const }),
   });
-  /** Administra algún negocio (y no es de la demo): el segundo factor es obligatorio. */
+  /**
+   * Administra la plataforma, o algún negocio sin ser de la demo: el segundo factor es
+   * obligatorio.
+   */
   const mfaRequired = async (auth: Authenticated) =>
-    !auth.mfaExempt &&
-    (await membershipsOf(auth.user.id)).some((membership) => membership.role === 'ADMIN');
+    isPlatformAdmin(auth.user.email) ||
+    (!auth.mfaExempt &&
+      (await membershipsOf(auth.user.id)).some((membership) => membership.role === 'ADMIN'));
 
   // Nada de lo que tiene sesión se guarda en cachés.
   router.use(['/auth', '/me'], (_req, res, next) => {
@@ -309,16 +317,12 @@ export function accountRoutes({
   );
 
   router.get('/me', requireAuth, async (_req, res) => {
-    const { user } = authOf(res);
-    const body: Me = { user, businesses: await membershipsOf(user.id) };
-    res.json(body);
+    res.json(await meOf(authOf(res).user));
   });
 
   router.patch('/me', requireAuth, async (req, res) => {
     const changes = updateMeInputSchema.parse(req.body);
-    const user = await accounts.updateMe(authOf(res).user.id, changes);
-    const body: Me = { user, businesses: await membershipsOf(user.id) };
-    res.json(body);
+    res.json(await meOf(await accounts.updateMe(authOf(res).user.id, changes)));
   });
 
   router.get('/me/mfa', requireAuth, async (_req, res) => {

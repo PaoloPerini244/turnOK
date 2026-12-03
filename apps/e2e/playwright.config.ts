@@ -33,6 +33,7 @@ export default defineConfig({
         SESSION_SECRET: 's'.repeat(32),
         CRON_SECRET: 'c'.repeat(32),
         LOG_LEVEL: 'warn',
+        PLATFORM_ADMINS: 'plataforma-e2e@example.com',
       },
     },
     {

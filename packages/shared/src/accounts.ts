@@ -131,5 +131,10 @@ export const membershipSchema = z.object({
 export type Membership = z.infer<typeof membershipSchema>;
 
 /** Respuesta de `GET /me` (y de registro y login): la persona y sus negocios. */
-export const meSchema = z.object({ user: userSchema, businesses: z.array(membershipSchema) });
+export const meSchema = z.object({
+  user: userSchema,
+  businesses: z.array(membershipSchema),
+  /** Solo viene (en true) para quien está en `PLATFORM_ADMINS`: al resto no se le nombra el panel. */
+  platformAdmin: z.literal(true).optional(),
+});
 export type Me = z.infer<typeof meSchema>;

@@ -11,6 +11,7 @@ import { createPaymentsService } from '../../src/modules/payments/service.ts';
 import { createBusinessesService } from '../../src/modules/businesses/service.ts';
 import { createCatalogService } from '../../src/modules/catalog/service.ts';
 import { createFilesCleanup } from '../../src/modules/files/cleanup.ts';
+import { createPlatformService } from '../../src/modules/platform/service.ts';
 import { createPrivacyService } from '../../src/modules/privacy/service.ts';
 import type { FileStorage } from '../../src/modules/files/storage.ts';
 import type { MailSender } from '../../src/modules/notifications/mail.ts';
@@ -37,6 +38,8 @@ export function buildTestApp(deps: {
   proxySecret?: string;
   /** Los tests del segundo factor lo prenden; el resto no lo activa en cada administrador. */
   requireAdminMfa?: boolean;
+  /** Mails del panel de la plataforma (`PLATFORM_ADMINS`). */
+  platformAdmins?: string[];
 }) {
   const { db, queue, mails } = deps;
   const common = { db, queue, mailSender: mails, logger, appUrl, tokenSecret: 'x'.repeat(32) };
@@ -81,6 +84,8 @@ export function buildTestApp(deps: {
     authLimits: deps.authLimits ?? relaxedLimits,
     proxySecret: deps.proxySecret,
     requireAdminMfa: deps.requireAdminMfa ?? false,
+    platform: createPlatformService({ db }),
+    platformAdmins: deps.platformAdmins ?? [],
     checkDatabase: () => checkDatabase(db),
   });
   return {

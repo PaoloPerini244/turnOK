@@ -1,5 +1,6 @@
 import {
   CalendarOutlined,
+  DashboardOutlined,
   LogoutOutlined,
   MenuOutlined,
   MoonOutlined,
@@ -180,6 +181,9 @@ function ThemeSwitch() {
   );
 }
 
+/** Solo para `PLATFORM_ADMINS` (`/me` trae `platformAdmin`). */
+const platformItem = { key: '/plataforma', icon: <DashboardOutlined />, label: 'Plataforma' };
+
 /** Menú de usuario del header: la cuenta, los turnos, los negocios y salir. */
 function UserMenu({ compact, guestActions }: { compact: boolean; guestActions: boolean }) {
   const me = useMe();
@@ -202,11 +206,12 @@ function UserMenu({ compact, guestActions }: { compact: boolean; guestActions: b
     );
   }
 
-  const { user, businesses } = me.data;
+  const { user, businesses, platformAdmin } = me.data;
   const firstName = user.name.split(' ')[0] ?? user.name;
   const items: MenuItems = [
     { key: '/cuenta', icon: <UserOutlined />, label: 'Mi cuenta' },
     { key: '/mis-turnos', icon: <CalendarOutlined />, label: 'Mis turnos' },
+    ...(platformAdmin ? [platformItem] : []),
     {
       key: 'negocios',
       icon: <ShopOutlined />,
@@ -257,6 +262,7 @@ export function PersonShell({ children }: { children: ReactNode }) {
   const items: MenuItems = [
     { key: '/cuenta', icon: <UserOutlined />, label: 'Mi cuenta' },
     { key: '/mis-turnos', icon: <CalendarOutlined />, label: 'Mis turnos' },
+    ...(me.data?.platformAdmin ? [platformItem] : []),
     {
       type: 'group',
       label: 'Mis negocios',

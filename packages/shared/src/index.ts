@@ -5,3 +5,4 @@ export * from './businesses.ts';
 export * from './bookings.ts';
 export * from './payments.ts';
 export * from './demo.ts';
+export * from './platform.ts';

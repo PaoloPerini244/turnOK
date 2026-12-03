@@ -322,6 +322,14 @@ export interface ProductEventsTable {
   created_at: DefaultTimestamp;
 }
 
+export interface PlatformAuditLogTable {
+  id: Generated<string>;
+  actor_user_id: string | null;
+  action: string;
+  data: ColumnType<Record<string, unknown>, string | undefined, never>;
+  created_at: DefaultTimestamp;
+}
+
 export interface RateLimitsTable {
   key: string;
   count: number;
@@ -352,6 +360,7 @@ export interface Database {
   bookings: BookingsTable;
   payment_receipts: PaymentReceiptsTable;
   audit_log: AuditLogTable;
+  platform_audit_log: PlatformAuditLogTable;
   notifications_sent: NotificationsSentTable;
   product_events: ProductEventsTable;
 }

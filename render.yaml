@@ -39,6 +39,9 @@ services:
       # Cifra los segundos factores: si se pierde, nadie puede entrar con su código (guardala aparte).
       - key: MFA_KEY
         sync: false
+      # Mails (separados por coma) que entran a /plataforma, con segundo factor activo.
+      - key: PLATFORM_ADMINS
+        sync: false
       - key: RESEND_API_KEY
         sync: false
       - key: MAIL_FROM
