@@ -1,33 +1,64 @@
 import type { PlatformSummary } from '@turnok/shared';
-import { Alert, Card, Col, Flex, Row, Spin, Statistic, Typography } from 'antd';
+import { Card, Col, Flex, Row, Statistic, Tabs, Typography } from 'antd';
 import { lazy, Suspense, type ReactNode } from 'react';
-import { Link, Navigate } from 'react-router';
+import { Navigate, useNavigate } from 'react-router';
 import { useMe } from '../../api/accounts.ts';
-import { ApiError } from '../../api/client.ts';
 import { usePlatformSummary } from '../../api/platform.ts';
 import { PersonShell } from '../../components/app-shell.tsx';
 import { NotFoundPage } from '../not-found-page.tsx';
+import { Loading, PlatformError } from './platform-common.tsx';
 
 const TrendChart = lazy(() => import('./trend-chart.tsx'));
+const BusinessesSection = lazy(() => import('./businesses-section.tsx'));
+const BusinessDetail = lazy(() => import('./business-detail.tsx'));
+const UsersSection = lazy(() => import('./users-section.tsx'));
 
-const loading = (
-  <Flex align="center" justify="center" style={{ minHeight: 200 }}>
-    <Spin />
-  </Flex>
-);
+export type PlatformSection = 'summary' | 'businesses' | 'business' | 'users';
+
+const tabs = [
+  { key: '/plataforma', label: 'Resumen' },
+  { key: '/plataforma/negocios', label: 'Negocios' },
+  { key: '/plataforma/cuentas', label: 'Cuentas' },
+];
+const tabOf: Record<PlatformSection, string> = {
+  summary: '/plataforma',
+  businesses: '/plataforma/negocios',
+  business: '/plataforma/negocios',
+  users: '/plataforma/cuentas',
+};
 
 /**
  * Panel de la plataforma (solo lectura, `PLATFORM_ADMINS`). Para el resto es una página que no
  * existe, igual que la API.
  */
-export function PlatformPage() {
+export function PlatformPage({ section = 'summary' }: { section?: PlatformSection }) {
   const me = useMe();
-  if (me.isPending) return loading;
+  const navigate = useNavigate();
+  if (me.isPending) return <Loading />;
   if (!me.data) return <Navigate to="/entrar?next=/plataforma" replace />;
   if (!me.data.platformAdmin) return <NotFoundPage />;
   return (
     <PersonShell>
-      <Summary />
+      <Flex vertical gap="middle">
+        <Typography.Title level={2} style={{ margin: 0 }}>
+          Plataforma
+        </Typography.Title>
+        <Typography.Text type="secondary">
+          Todos los negocios, solo para mirar. Cada consulta queda en la auditoría.
+        </Typography.Text>
+        <Tabs
+          activeKey={tabOf[section]}
+          items={tabs}
+          onChange={(key) => void navigate(key)}
+          style={{ marginBottom: -16 }}
+        />
+        <Suspense fallback={<Loading />}>
+          {section === 'summary' && <Summary />}
+          {section === 'businesses' && <BusinessesSection />}
+          {section === 'business' && <BusinessDetail />}
+          {section === 'users' && <UsersSection />}
+        </Suspense>
+      </Flex>
     </PersonShell>
   );
 }
@@ -36,24 +67,8 @@ function Summary() {
   const summary = usePlatformSummary();
   return (
     <Flex vertical gap="middle">
-      <Typography.Title level={2} style={{ margin: 0 }}>
-        Plataforma
-      </Typography.Title>
-      <Typography.Text type="secondary">
-        Resumen de todos los negocios, solo para mirar. Cada consulta queda en la auditoría.
-      </Typography.Text>
-      {summary.isPending && loading}
-      {summary.isError &&
-        (summary.error instanceof ApiError && summary.error.code === 'MFA_REQUIRED' ? (
-          <Alert
-            type="warning"
-            showIcon
-            title="Activá el segundo factor para entrar al panel"
-            description={<Link to="/cuenta">Ir a Mi cuenta</Link>}
-          />
-        ) : (
-          <Alert type="error" showIcon title={summary.error.message} />
-        ))}
+      {summary.isPending && <Loading />}
+      {summary.isError && <PlatformError error={summary.error} />}
       {summary.data && <SummaryView data={summary.data} />}
     </Flex>
   );
@@ -104,7 +119,7 @@ function SummaryView({ data }: { data: PlatformSummary }) {
         <Stat title="Trabajos en espera" value={jobs7.pending} />
       </Block>
       <Card title="Turnos por día (30 días)" size="small">
-        <Suspense fallback={loading}>
+        <Suspense fallback={<Loading />}>
           <TrendChart trend={data.trend} />
         </Suspense>
       </Card>
