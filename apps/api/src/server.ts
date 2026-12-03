@@ -16,6 +16,7 @@ import { createS3Storage } from './modules/files/storage.ts';
 import { createMailSender } from './modules/notifications/mail.ts';
 import { createJobQueue } from './modules/notifications/queue.ts';
 import { createPaymentsService } from './modules/payments/service.ts';
+import { createPlatformService } from './modules/platform/service.ts';
 
 const config = loadConfig();
 const logger = createLogger(config);
@@ -106,6 +107,8 @@ const app = createApp({
   payments,
   files: createFilesCleanup({ db, logger, storage }),
   privacy: createPrivacyService({ db, logger, storage }),
+  platform: createPlatformService({ db }),
+  platformAdmins: config.PLATFORM_ADMINS,
   cronSecret: config.CRON_SECRET,
   drainQueue: () => queue.drain(),
   appUrl: config.APP_URL,

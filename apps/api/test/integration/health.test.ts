@@ -11,6 +11,7 @@ import type { BookingsService } from '../../src/modules/bookings/service.ts';
 import type { BusinessesService } from '../../src/modules/businesses/service.ts';
 import type { CatalogService } from '../../src/modules/catalog/service.ts';
 import type { PrivacyService } from '../../src/modules/privacy/service.ts';
+import type { PlatformService } from '../../src/modules/platform/service.ts';
 import type { FilesCleanup } from '../../src/modules/files/cleanup.ts';
 import type { PaymentsService } from '../../src/modules/payments/service.ts';
 
@@ -64,6 +65,7 @@ describe('base de datos', () => {
       payments: {} as PaymentsService,
       files: {} as FilesCleanup,
       privacy: {} as PrivacyService,
+      platform: {} as PlatformService,
       cronSecret: 's'.repeat(32),
       drainQueue: () => Promise.resolve(),
       availability: {} as AvailabilityService,

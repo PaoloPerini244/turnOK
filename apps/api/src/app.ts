@@ -20,6 +20,8 @@ import { cronRoutes } from './modules/cron/routes.ts';
 import type { FilesCleanup } from './modules/files/cleanup.ts';
 import { healthRoutes, type HealthDeps } from './modules/health/routes.ts';
 import { receiptRoutes } from './modules/payments/routes.ts';
+import { platformRoutes } from './modules/platform/routes.ts';
+import type { PlatformService } from './modules/platform/service.ts';
 import type { PaymentsService } from './modules/payments/service.ts';
 import type { PrivacyService } from './modules/privacy/service.ts';
 
@@ -33,6 +35,9 @@ export interface AppDeps extends HealthDeps {
   payments: PaymentsService;
   files: FilesCleanup;
   privacy: PrivacyService;
+  platform: PlatformService;
+  /** Mails de `PLATFORM_ADMINS` (en minúsculas): los únicos que ven `/platform/*`. */
+  platformAdmins?: readonly string[];
   /** Secreto de `POST /internal/cron` (lo manda el Cloudflare Worker). */
   cronSecret: string;
   /** Procesa la cola de trabajos al final de las tareas programadas. */
@@ -65,6 +70,8 @@ export function createApp({
   payments,
   files,
   privacy,
+  platform,
+  platformAdmins = [],
   cronSecret,
   drainQueue,
   appUrl,
@@ -133,6 +140,7 @@ export function createApp({
   api.use(originCheck(appUrl));
   api.use(rateLimit('api-ip', { limit: 300, windowMs: 60_000 }, byIp));
   const requireAuth = createRequireAuth(accounts, appUrl);
+  const isPlatformAdmin = (email: string) => platformAdmins.includes(email.toLowerCase());
   api.use(
     accountRoutes({
       accounts,
@@ -142,8 +150,10 @@ export function createApp({
       limitStore,
       requireAuth,
       membershipsOf: (userId) => businesses.membershipsOf(userId),
+      isPlatformAdmin,
     }),
   );
+  api.use('/platform', platformRoutes({ platform, requireAuth, isPlatformAdmin }));
   api.use(receiptRoutes({ payments, requireAuth }));
   api.use(bookingRoutes({ bookings, requireAuth }));
   api.use(

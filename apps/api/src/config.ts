@@ -35,6 +35,17 @@ const envSchema = z
     /** Cifra los secretos del segundo factor (TOTP) en la base; obligatoria en producción. */
     MFA_KEY: secret.optional(),
     /** `gmail-api` y `resend` mandan por HTTPS: Render free bloquea los puertos SMTP (D55, D56). */
+    /** Mails (separados por coma) que entran al panel de la plataforma; vacío, nadie. */
+    PLATFORM_ADMINS: z
+      .string()
+      .default('')
+      .transform((value) =>
+        value
+          .split(',')
+          .map((email) => email.trim().toLowerCase())
+          .filter(Boolean),
+      )
+      .pipe(z.array(z.email())),
     MAIL_PROVIDER: z.enum(['ethereal', 'gmail', 'gmail-api', 'resend']).default('ethereal'),
     SMTP_USER: optional,
     SMTP_PASS: optional,

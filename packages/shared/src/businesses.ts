@@ -27,6 +27,7 @@ export const reservedSlugs = [
   'precios',
   'terminos',
   'privacidad',
+  'plataforma',
   'static',
   'assets',
   'public',

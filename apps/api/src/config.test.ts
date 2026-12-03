@@ -18,6 +18,17 @@ describe('loadConfig', () => {
     expect(config.S3_ENDPOINT).toBeUndefined();
   });
 
+  it('lee PLATFORM_ADMINS como lista de mails en minúsculas (vacía si no está)', () => {
+    expect(loadConfig(base).PLATFORM_ADMINS).toEqual([]);
+    expect(
+      loadConfig({ ...base, PLATFORM_ADMINS: ' Yo@Example.com, otra@example.com ,' })
+        .PLATFORM_ADMINS,
+    ).toEqual(['yo@example.com', 'otra@example.com']);
+    expect(() => loadConfig({ ...base, PLATFORM_ADMINS: 'no-es-un-mail' })).toThrow(
+      /PLATFORM_ADMINS/,
+    );
+  });
+
   it('falla si falta la base o un secreto es corto', () => {
     expect(() => loadConfig({ ...base, DATABASE_URL: '' })).toThrow(/DATABASE_URL/);
     expect(() => loadConfig({ ...base, SESSION_SECRET: 'corto' })).toThrow(/SESSION_SECRET/);
