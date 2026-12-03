@@ -1,15 +1,25 @@
 import { emailSchema, nameSchema, passwordSchema, type RegisterInput } from '@turnok/shared';
 import { Alert, Button, Form, Input, Result, Typography } from 'antd';
-import { Link } from 'react-router';
-import { useRegister } from '../api/accounts.ts';
+import { useEffect } from 'react';
+import { Link, useNavigate, useSearchParams } from 'react-router';
+import { useRegister, useSignupContinue } from '../api/accounts.ts';
 import { fieldErrorsOf, showFieldErrors } from '../api/client.ts';
 import { AuthCard } from '../components/auth-card.tsx';
 import { ResendVerification } from '../components/resend-verification.tsx';
-import { zodRule } from '../forms.ts';
+import { safeNext, zodRule } from '../forms.ts';
 
 export function RegisterPage() {
   const [form] = Form.useForm<RegisterInput>();
   const register = useRegister();
+  const navigate = useNavigate();
+  const [params] = useSearchParams();
+  const signup = useSignupContinue(register.isSuccess);
+  const confirmed = Boolean(signup.data);
+
+  // Confirmó el mail (acá o en otro dispositivo): esta ventana ya tiene la sesión y sigue.
+  useEffect(() => {
+    if (confirmed) void navigate(safeNext(params.get('next')));
+  }, [confirmed, navigate, params]);
 
   const onFinish = (values: RegisterInput) => {
     register.mutate(values, { onError: (error) => showFieldErrors(form, error) });
@@ -23,7 +33,7 @@ export function RegisterPage() {
         <Result
           status="success"
           title="Revisá tu mail"
-          subTitle={`Te mandamos un mail a ${register.variables.email}. Abrí el enlace para confirmarlo y entrar. Si no lo ves en unos minutos, revisá Spam o Promociones.`}
+          subTitle={`Te mandamos un mail a ${register.variables.email}. Abrí el enlace para confirmarlo, acá o en el celular: esta ventana sigue sola. Si no lo ves en unos minutos, revisá Spam o Promociones.`}
           extra={<ResendVerification email={register.variables.email} />}
         />
       </AuthCard>

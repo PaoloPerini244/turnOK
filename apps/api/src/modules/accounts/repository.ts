@@ -126,6 +126,26 @@ export async function consumeEmailToken(
   return row?.user_id;
 }
 
+/**
+ * Usa la espera de la ventana que creó la cuenta, solo si el mail ya está confirmado (desde
+ * cualquier dispositivo). Devuelve la cuenta, o nada mientras siga sin confirmar.
+ */
+export async function consumeSignupWait(db: Db, tokenHash: string, now: Date) {
+  const row = await db
+    .updateTable('email_tokens')
+    .from('users')
+    .set({ used_at: now })
+    .whereRef('users.id', '=', 'email_tokens.user_id')
+    .where('users.email_verified_at', 'is not', null)
+    .where('email_tokens.token_hash', '=', tokenHash)
+    .where('email_tokens.purpose', '=', 'signup_wait')
+    .where('email_tokens.used_at', 'is', null)
+    .where('email_tokens.expires_at', '>', now)
+    .returning('email_tokens.user_id')
+    .executeTakeFirst();
+  return row?.user_id;
+}
+
 /** Invalida los enlaces pendientes de ese tipo (al pedir uno nuevo o al usarlo). */
 export async function expireEmailTokens(
   db: Db,

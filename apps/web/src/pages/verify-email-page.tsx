@@ -18,9 +18,10 @@ export function VerifyEmailPage() {
     mutate(token);
   }, [token, mutate]);
 
-  const toAccount = (
+  // El enlace también abre la sesión acá, por si la ventana donde se creó la cuenta ya no está.
+  const continueHere = (
     <Link to="/cuenta">
-      <Button type="primary">Ir a mi cuenta</Button>
+      <Button>Seguir acá</Button>
     </Link>
   );
 
@@ -30,8 +31,8 @@ export function VerifyEmailPage() {
         <Result
           status="success"
           title="¡Mail confirmado!"
-          subTitle="Ya podés reservar turnos."
-          extra={toAccount}
+          subTitle="Volvé a la ventana donde creaste la cuenta: ya sigue sola, aunque esté en otro dispositivo. Podés cerrar esta."
+          extra={continueHere}
         />
       ) : verify.isError || !token ? (
         <Result
