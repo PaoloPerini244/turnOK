@@ -16,7 +16,7 @@ const IGNORE_FOOTER = 'Si no fuiste vos, ignorá este mail.';
 function layout(
   title: string,
   paragraphs: string[],
-  link: { href: string; label: string },
+  link: { href: string; label: string } | null,
   footer = IGNORE_FOOTER,
 ) {
   const body = paragraphs.map((p) => `<p>${escapeHtml(p)}</p>`).join('\n');
@@ -24,8 +24,7 @@ function layout(
 <html lang="es"><body style="font-family:system-ui,sans-serif;max-width:520px;margin:auto;padding:24px">
 <h1 style="font-size:20px">${escapeHtml(title)}</h1>
 ${body}
-<p><a href="${escapeHtml(link.href)}" style="display:inline-block;padding:10px 16px;background:#1677ff;color:#fff;border-radius:6px;text-decoration:none">${escapeHtml(link.label)}</a></p>
-<p style="color:#888;font-size:12px">${escapeHtml(footer)}</p>
+${link ? `<p><a href="${escapeHtml(link.href)}" style="display:inline-block;padding:10px 16px;background:#1677ff;color:#fff;border-radius:6px;text-decoration:none">${escapeHtml(link.label)}</a></p>\n` : ''}<p style="color:#888;font-size:12px">${escapeHtml(footer)}</p>
 </body></html>`;
 }
 
@@ -81,9 +80,46 @@ export function alreadyRegisteredMail(
   };
 }
 
+/**
+ * Código del segundo factor por mail. El código va en el cuerpo y no en el asunto (el asunto se ve
+ * en la notificación del celular bloqueado); sin enlaces, para que nadie aprenda a seguirlos.
+ */
+export function mfaEmailCodeMail(
+  to: string,
+  name: string,
+  code: string,
+  purpose: 'login' | 'setup',
+): Mail {
+  const lines = [
+    `Hola, ${name}.`,
+    purpose === 'login'
+      ? 'Tu código para entrar a turnOK es:'
+      : 'Tu código para confirmar el cambio en tu cuenta de turnOK es:',
+    code,
+    'Vence en 10 minutos y sirve una sola vez. No se lo pases a nadie: turnOK nunca te lo va a pedir.',
+  ];
+  const footer =
+    purpose === 'login'
+      ? 'Si no fuiste vos, alguien tiene tu contraseña: cambiala desde «¿Olvidaste tu contraseña?».'
+      : IGNORE_FOOTER;
+  return {
+    to,
+    subject:
+      purpose === 'login' ? 'Código para entrar a turnOK' : 'Código para tu cuenta de turnOK',
+    text: `${lines.join('\n\n')}\n\n${footer}`,
+    html: layout('Tu código de turnOK', lines, null, footer).replace(
+      `<p>${code}</p>`,
+      `<p style="font-size:28px;font-weight:600;letter-spacing:6px">${code}</p>`,
+    ),
+  };
+}
+
+export type MfaMethod = 'totp' | 'email';
+
 export type SecurityEvent =
   | { kind: 'new_login'; at: Date; device: string; ip: string }
-  | { kind: 'mfa_enabled' }
+  | { kind: 'mfa_enabled'; method?: MfaMethod | undefined }
+  | { kind: 'mfa_method_changed'; method: MfaMethod }
   | { kind: 'mfa_disabled' }
   | { kind: 'recovery_code_used'; left: number }
   | { kind: 'recovery_codes_regenerated' };
@@ -109,15 +145,28 @@ function securityText(event: SecurityEvent): { subject: string; title: string; l
         subject: 'Activaste el segundo factor en turnOK',
         title: 'Segundo factor activado',
         lines: [
-          'Desde ahora, para entrar te vamos a pedir el código de tu app autenticadora.',
+          event.method === 'email'
+            ? 'Desde ahora, para entrar te vamos a mandar un código a este mail.'
+            : 'Desde ahora, para entrar te vamos a pedir el código de tu app autenticadora.',
           'Cerramos las demás sesiones abiertas de tu cuenta.',
+        ],
+      };
+    case 'mfa_method_changed':
+      return {
+        subject: 'Cambiaste el segundo factor en turnOK',
+        title: 'Segundo factor cambiado',
+        lines: [
+          event.method === 'email'
+            ? 'Desde ahora, para entrar te vamos a mandar un código a este mail (la app autenticadora ya no sirve).'
+            : 'Desde ahora, para entrar te vamos a pedir el código de tu app autenticadora (ya no te mandamos códigos por mail).',
+          'Tus códigos de recuperación anteriores ya no sirven y cerramos las demás sesiones abiertas.',
         ],
       };
     case 'mfa_disabled':
       return {
         subject: 'Desactivaste el segundo factor en turnOK',
         title: 'Segundo factor desactivado',
-        lines: ['Para entrar ya no se pide el código de la app autenticadora.'],
+        lines: ['Para entrar ya no se pide un código además de la contraseña.'],
       };
     case 'recovery_code_used':
       return {

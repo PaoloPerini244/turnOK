@@ -8,17 +8,27 @@ import type {
 import type { Kysely } from 'kysely';
 import type { Logger } from 'pino';
 import { z } from 'zod';
-import type { Database } from '../../db/schema.ts';
+import type { Database, MfaEmailPurpose } from '../../db/schema.ts';
 import { AppError } from '../../http/errors.ts';
 import type { MailSender } from '../notifications/mail.ts';
 import type { JobQueue } from '../notifications/queue.ts';
 import { recordPlatformEvent } from '../platform/events.ts';
 import { describeDevice, networkOf } from './devices.ts';
 import {
+  EMAIL_CODE_MAX_ATTEMPTS,
+  EMAIL_CODE_TTL_MS,
+  hashEmailCode,
+  newEmailCode,
+  nextSend,
+  sameHash,
+} from './email-codes.ts';
+import {
   alreadyRegisteredMail,
+  mfaEmailCodeMail,
   resetPasswordMail,
   securityMail,
   verifyEmailMail,
+  type MfaMethod,
   type SecurityEvent,
 } from './emails.ts';
 import { hashPassword, verifyPassword } from './passwords.ts';
@@ -52,10 +62,16 @@ export const jobs = {
   registeredAgain: 'account.registered-again',
   verificationResendRequested: 'account.verification-resend-requested',
   securityNotice: 'account.security-notice',
+  mfaEmailCode: 'account.mfa-email-code',
 } as const;
 
 const verificationJobSchema = z.object({ userId: z.string() });
 const passwordResetJobSchema = z.object({ email: z.string() });
+const mfaEmailCodeJobSchema = z.object({
+  userId: z.string(),
+  purpose: z.enum(['login', 'setup']),
+});
+const methodSchema = z.enum(['totp', 'email']);
 const securityJobSchema = z.object({
   userId: z.string(),
   event: z.discriminatedUnion('kind', [
@@ -65,7 +81,8 @@ const securityJobSchema = z.object({
       device: z.string(),
       ip: z.string(),
     }),
-    z.object({ kind: z.literal('mfa_enabled') }),
+    z.object({ kind: z.literal('mfa_enabled'), method: methodSchema.optional() }),
+    z.object({ kind: z.literal('mfa_method_changed'), method: methodSchema }),
     z.object({ kind: z.literal('mfa_disabled') }),
     z.object({ kind: z.literal('recovery_code_used'), left: z.number() }),
     z.object({ kind: z.literal('recovery_codes_regenerated') }),
@@ -110,14 +127,24 @@ export interface Authenticated {
 
 type UserRow = Awaited<ReturnType<typeof repo.findUserById>> & object;
 
+function mfaMethodOf(row: {
+  totp_enabled_at: Date | null;
+  email_mfa_enabled_at: Date | null;
+}): MfaMethod | null {
+  if (row.totp_enabled_at) return 'totp';
+  return row.email_mfa_enabled_at ? 'email' : null;
+}
+
 function toUser(row: UserRow): User {
+  const method = mfaMethodOf(row);
   return {
     id: row.id,
     email: row.email,
     name: row.name,
     phone: row.phone,
     emailVerified: row.email_verified_at !== null,
-    mfaEnabled: row.totp_enabled_at !== null,
+    mfaEnabled: method !== null,
+    mfaMethod: method,
   };
 }
 
@@ -128,6 +155,9 @@ const wrongCode = () =>
   new AppError(422, 'VALIDATION_ERROR', 'El código no es correcto', [
     { path: ['code'], message: 'El código no es correcto' },
   ]);
+
+const expiredChallenge = () =>
+  new AppError(400, 'BAD_REQUEST', 'Pasó mucho tiempo o hubo muchos intentos. Volvé a entrar.');
 
 const isUniqueViolation = (err: unknown) => (err as { code?: unknown }).code === '23505';
 
@@ -205,12 +235,67 @@ export function createAccountsService(deps: AccountsDeps) {
     return { user: toUser(row), token, deviceToken: await recordLogin(row.id, meta) };
   }
 
-  /** Código de la app (6 dígitos) o de recuperación; `null` si no vale. */
-  async function checkSecondFactor(userId: string, code: string, allowRecovery: boolean) {
+  /**
+   * Anota el envío de un código por mail (uno por minuto y 5 por hora) y lo encola: el código se
+   * crea al mandar el mail, así nunca queda en claro en la cola.
+   */
+  async function sendEmailCode(userId: string, purpose: MfaEmailPurpose) {
+    await db.transaction().execute(async (trx) => {
+      const previous = await repo.findEmailCodeSends(trx, userId, purpose);
+      const next = nextSend(previous, now());
+      if (!next.ok) {
+        const seconds = Math.ceil(next.retryInMs / 1000);
+        const wait = seconds > 90 ? `${Math.ceil(seconds / 60)} minutos` : `${seconds} segundos`;
+        throw new AppError(
+          429,
+          'RATE_LIMITED',
+          `Ya te mandamos un código hace poco. Podés pedir otro en ${wait}.`,
+        );
+      }
+      await repo.recordEmailCodeSend(trx, {
+        user_id: userId,
+        purpose,
+        sent_at: now(),
+        window_started_at: next.windowStartedAt,
+        sends_in_window: next.sendsInWindow,
+      });
+      await queue.send(trx, jobs.mfaEmailCode, { userId, purpose });
+    });
+    sendQueuedMails();
+  }
+
+  /** Código del mail: 5 intentos, vence a los 10 minutos y sirve una sola vez. */
+  async function checkEmailCode(userId: string, purpose: MfaEmailPurpose, code: string) {
+    const stored = await repo.useEmailCodeAttempt(
+      db,
+      userId,
+      purpose,
+      EMAIL_CODE_MAX_ATTEMPTS,
+      now(),
+    );
+    if (!stored || !sameHash(stored, hashEmailCode(code, userId, purpose, deps.mfaKey))) {
+      return false;
+    }
+    return repo.consumeEmailCode(db, userId, purpose, stored);
+  }
+
+  /**
+   * Código del método activo (6 dígitos de la app o del mail) o de recuperación; `null` si no vale.
+   * Los códigos por mail de entrar y de Mi cuenta son distintos (`emailPurpose`).
+   */
+  async function checkSecondFactor(
+    userId: string,
+    code: string,
+    allowRecovery: boolean,
+    emailPurpose: MfaEmailPurpose,
+  ) {
     const totp = await repo.findTotp(db, userId);
-    if (!totp?.totp_secret || !totp.totp_enabled_at) return null;
+    if (!totp || !mfaMethodOf(totp)) return null;
     const trimmed = code.trim();
-    if (/^\d{6}$/.test(trimmed)) {
+    if (/^\d{6}$/.test(trimmed) && totp.email_mfa_enabled_at) {
+      return (await checkEmailCode(userId, emailPurpose, trimmed)) ? ('email' as const) : null;
+    }
+    if (/^\d{6}$/.test(trimmed) && totp.totp_secret) {
       const lastStep = totp.totp_last_step === null ? null : Number(totp.totp_last_step);
       const step = matchTotp(box.open(totp.totp_secret), trimmed, now(), lastStep);
       if (step === null) return null;
@@ -321,14 +406,21 @@ export function createAccountsService(deps: AccountsDeps) {
         throw new AppError(401, 'UNAUTHENTICATED', 'Mail o contraseña incorrectos');
       }
       // Con segundo factor, la contraseña solo abre un desafío: la sesión llega con el código.
-      if (row.totp_enabled_at) {
+      const method = mfaMethodOf(row);
+      if (method) {
         const challenge = newToken();
         await repo.insertLoginChallenge(db, {
           token_hash: hash(challenge),
           user_id: row.id,
           expires_at: new Date(now().getTime() + CHALLENGE_TTL_MS),
         });
-        return { kind: 'mfa' as const, challenge };
+        if (method === 'email') {
+          // Si se mandó uno hace menos de un minuto, sigue sirviendo ese.
+          await sendEmailCode(row.id, 'login').catch((err: unknown) => {
+            if (!(err instanceof AppError && err.code === 'RATE_LIMITED')) throw err;
+          });
+        }
+        return { kind: 'mfa' as const, challenge, method };
       }
       // Siempre un token nuevo al entrar (contra fijación de sesión).
       return { kind: 'session' as const, ...(await openSession(row, meta)) };
@@ -353,14 +445,8 @@ export function createAccountsService(deps: AccountsDeps) {
         CHALLENGE_MAX_ATTEMPTS,
         now(),
       );
-      if (!userId) {
-        throw new AppError(
-          400,
-          'BAD_REQUEST',
-          'Pasó mucho tiempo o hubo muchos intentos. Volvé a entrar.',
-        );
-      }
-      const used = await checkSecondFactor(userId, code, true);
+      if (!userId) throw expiredChallenge();
+      const used = await checkSecondFactor(userId, code, true, 'login');
       if (!used) {
         logger.warn({ event: 'mfa_failed', ip: meta.ip }, 'código de segundo factor incorrecto');
         await recordPlatformEvent(db, logger, 'mfa.failed', { userId });
@@ -376,10 +462,26 @@ export function createAccountsService(deps: AccountsDeps) {
       return openSession(row, meta);
     },
 
+    /** «Reenviar» en la pantalla del código: otro código al mail, con el mismo desafío. */
+    async resendLoginCode(challenge: string) {
+      const found = await db
+        .selectFrom('login_challenges')
+        .select('user_id')
+        .where('token_hash', '=', hash(challenge))
+        .where('expires_at', '>', now())
+        .executeTakeFirst();
+      const userId = found?.user_id;
+      const row = userId ? await repo.findTotp(db, userId) : undefined;
+      if (!userId || !row || mfaMethodOf(row) !== 'email') throw expiredChallenge();
+      await sendEmailCode(userId, 'login');
+    },
+
     async mfaStatus(userId: string) {
       const totp = await repo.findTotp(db, userId);
+      const method = totp ? mfaMethodOf(totp) : null;
       return {
-        enabled: totp?.totp_enabled_at != null,
+        enabled: method !== null,
+        method,
         recoveryCodesLeft: await repo.countRecoveryCodesLeft(db, userId),
       };
     },
@@ -414,27 +516,77 @@ export function createAccountsService(deps: AccountsDeps) {
       }
       const step = matchTotp(pending, code, now(), null);
       if (step === null) throw wrongCode();
+      const switching = totp?.email_mfa_enabled_at != null;
       const codes = await db.transaction().execute(async (trx) => {
         await repo.enableTotp(trx, user.id, box.seal(pending), step, now());
         await repo.deleteOtherSessions(trx, user.id, hash(sessionToken));
         await repo.deleteUserChallenges(trx, user.id);
         return issueRecoveryCodes(trx, user.id);
       });
-      await notify(user.id, { kind: 'mfa_enabled' });
+      await notify(
+        user.id,
+        switching
+          ? { kind: 'mfa_method_changed', method: 'totp' }
+          : { kind: 'mfa_enabled', method: 'totp' },
+      );
       return codes;
     },
 
-    /** Pide la contraseña y un código de la app. */
+    /**
+     * Código por mail, paso 1: pide la contraseña y manda un código de configuración. Con la app
+     * activa, es el pedido para pasarse al mail (la app sigue hasta confirmar el código).
+     */
+    async startEmailMfa(user: User, password: string) {
+      const row = await assertPassword(user.id, password);
+      if (row.email_mfa_enabled_at) {
+        throw new AppError(409, 'CONFLICT', 'El código por mail ya está activado');
+      }
+      await sendEmailCode(user.id, 'setup');
+    },
+
+    /** Paso 2: el código del mail lo confirma; cierra las demás sesiones y da códigos nuevos. */
+    async enableEmailMfa(user: User, code: string, sessionToken: string) {
+      const row = await repo.findTotp(db, user.id);
+      if (!row || row.email_mfa_enabled_at) {
+        throw new AppError(409, 'CONFLICT', 'El código por mail ya está activado');
+      }
+      if (!(await checkEmailCode(user.id, 'setup', code))) throw wrongCode();
+      const switching = row.totp_enabled_at !== null;
+      const codes = await db.transaction().execute(async (trx) => {
+        await repo.enableEmailMfa(trx, user.id, now());
+        await repo.deleteOtherSessions(trx, user.id, hash(sessionToken));
+        await repo.deleteUserChallenges(trx, user.id);
+        return issueRecoveryCodes(trx, user.id);
+      });
+      await notify(
+        user.id,
+        switching
+          ? { kind: 'mfa_method_changed', method: 'email' }
+          : { kind: 'mfa_enabled', method: 'email' },
+      );
+      return codes;
+    },
+
+    /** Con el código por mail activo: manda uno para desactivarlo o regenerar los de recuperación. */
+    async sendAccountCode(user: User) {
+      const row = await repo.findTotp(db, user.id);
+      if (!row?.email_mfa_enabled_at) {
+        throw new AppError(409, 'CONFLICT', 'Tu segundo factor no es por mail');
+      }
+      await sendEmailCode(user.id, 'setup');
+    },
+
+    /** Pide la contraseña y un código del método activo. */
     async disableMfa(user: User, input: { password: string; code: string }) {
       await assertPassword(user.id, input.password);
-      if (!(await checkSecondFactor(user.id, input.code, false))) throw wrongCode();
+      if (!(await checkSecondFactor(user.id, input.code, false, 'setup'))) throw wrongCode();
       await db.transaction().execute((trx) => repo.disableTotp(trx, user.id, now()));
       await notify(user.id, { kind: 'mfa_disabled' });
     },
 
-    /** Códigos nuevos (los anteriores dejan de servir); pide un código de la app. */
+    /** Códigos nuevos (los anteriores dejan de servir); pide un código del método activo. */
     async regenerateRecoveryCodes(user: User, code: string) {
-      if (!(await checkSecondFactor(user.id, code, false))) throw wrongCode();
+      if (!(await checkSecondFactor(user.id, code, false, 'setup'))) throw wrongCode();
       const codes = await db.transaction().execute((trx) => issueRecoveryCodes(trx, user.id));
       await notify(user.id, { kind: 'recovery_codes_regenerated' });
       return codes;
@@ -514,11 +666,17 @@ export function createAccountsService(deps: AccountsDeps) {
         .deleteFrom('login_challenges')
         .where('expires_at', '<', now())
         .executeTakeFirst();
+      // Se quedan mientras cuenten para el límite de envíos de la última hora.
+      const codes = await db
+        .deleteFrom('mfa_email_codes')
+        .where('window_started_at', '<', new Date(now().getTime() - 60 * MINUTE))
+        .where((eb) => eb.or([eb('expires_at', 'is', null), eb('expires_at', '<', now())]))
+        .executeTakeFirst();
       const known = await db
         .deleteFrom('known_logins')
         .where('last_seen_at', '<', new Date(now().getTime() - KNOWN_LOGIN_TTL_MS))
         .executeTakeFirst();
-      return [sessions, tokens, challenges, known].reduce(
+      return [sessions, tokens, challenges, codes, known].reduce(
         (total, result) => total + Number(result.numDeletedRows),
         0,
       );
@@ -571,6 +729,21 @@ export function createAccountsService(deps: AccountsDeps) {
         await mailSender.send(
           securityMail(user.email, user.name, event, { account: `${appUrl}/cuenta` }),
         );
+      },
+      /** Crea el código al mandarlo: el anterior deja de servir. */
+      async [jobs.mfaEmailCode](data: unknown) {
+        const { userId, purpose } = mfaEmailCodeJobSchema.parse(data);
+        const user = await repo.findUserById(db, userId);
+        if (!user) return;
+        const code = newEmailCode();
+        await repo.storeEmailCode(
+          db,
+          userId,
+          purpose,
+          hashEmailCode(code, userId, purpose, deps.mfaKey),
+          new Date(now().getTime() + EMAIL_CODE_TTL_MS),
+        );
+        await mailSender.send(mfaEmailCodeMail(user.email, user.name, code, purpose));
       },
       async [jobs.passwordResetRequested](data: unknown) {
         const { email } = passwordResetJobSchema.parse(data);

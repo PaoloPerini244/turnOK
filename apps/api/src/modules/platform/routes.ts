@@ -43,6 +43,13 @@ export function platformRoutes({
         'Para entrar al panel de la plataforma tenés que activar el segundo factor en Mi cuenta',
       );
     }
+    if (user.mfaMethod !== 'totp') {
+      throw new AppError(
+        403,
+        'MFA_APP_REQUIRED',
+        'El panel de la plataforma pide el segundo factor con la app autenticadora: cambialo en Mi cuenta',
+      );
+    }
     res.set('Cache-Control', 'no-store');
     next();
   });
