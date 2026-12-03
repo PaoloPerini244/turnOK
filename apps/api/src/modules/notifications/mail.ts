@@ -14,13 +14,39 @@ export interface MailSender {
   send(mail: Mail): Promise<void>;
 }
 
-type MailConfig = Pick<Config, 'MAIL_PROVIDER' | 'SMTP_USER' | 'SMTP_PASS' | 'MAIL_FROM'>;
+type MailConfig = Pick<
+  Config,
+  | 'MAIL_PROVIDER'
+  | 'SMTP_USER'
+  | 'SMTP_PASS'
+  | 'MAIL_FROM'
+  | 'GMAIL_CLIENT_ID'
+  | 'GMAIL_CLIENT_SECRET'
+  | 'GMAIL_REFRESH_TOKEN'
+>;
 
 /** Dominio de los usuarios de la demo pública: sus mails no salen, van al log. */
 export const demoMailDomain = '@demo.turnok';
 
 export function createMailSender(config: MailConfig, logger: Logger): MailSender {
   const { MAIL_PROVIDER, SMTP_USER, SMTP_PASS, MAIL_FROM } = config;
+  if (MAIL_PROVIDER === 'gmail-api') {
+    const { GMAIL_CLIENT_ID, GMAIL_CLIENT_SECRET, GMAIL_REFRESH_TOKEN } = config;
+    if (!GMAIL_CLIENT_ID || !GMAIL_CLIENT_SECRET || !GMAIL_REFRESH_TOKEN) {
+      throw new Error(
+        'gmail-api necesita GMAIL_CLIENT_ID, GMAIL_CLIENT_SECRET y GMAIL_REFRESH_TOKEN',
+      );
+    }
+    return skipDemoMails(
+      createGmailApiSender({
+        clientId: GMAIL_CLIENT_ID,
+        clientSecret: GMAIL_CLIENT_SECRET,
+        refreshToken: GMAIL_REFRESH_TOKEN,
+        from: MAIL_FROM,
+      }),
+      logger,
+    );
+  }
   if (!SMTP_USER || !SMTP_PASS) {
     // Solo pasa en desarrollo (en producción el SMTP es obligatorio, D29).
     logger.warn('Sin buzón de Ethereal: los mails se muestran en el log (pnpm mail:ethereal)');
@@ -42,12 +68,15 @@ export function skipDemoMails(sender: MailSender, logger: Logger): MailSender {
 }
 
 function createSmtpSender(
-  MAIL_PROVIDER: MailConfig['MAIL_PROVIDER'],
+  MAIL_PROVIDER: Exclude<MailConfig['MAIL_PROVIDER'], 'gmail-api'>,
   SMTP_USER: string,
   SMTP_PASS: string,
   MAIL_FROM: string,
   logger: Logger,
 ): MailSender {
+  // Timeouts cortos: si el puerto está bloqueado (Render free bloquea SMTP), el trabajo falla
+  // y se reintenta en vez de quedar colgado.
+  const timeouts = { connectionTimeout: 10_000, greetingTimeout: 10_000, socketTimeout: 30_000 };
   const transport = nodemailer.createTransport(
     MAIL_PROVIDER === 'gmail'
       ? {
@@ -55,8 +84,14 @@ function createSmtpSender(
           port: 465,
           secure: true,
           auth: { user: SMTP_USER, pass: SMTP_PASS },
+          ...timeouts,
         }
-      : { host: 'smtp.ethereal.email', port: 587, auth: { user: SMTP_USER, pass: SMTP_PASS } },
+      : {
+          host: 'smtp.ethereal.email',
+          port: 587,
+          auth: { user: SMTP_USER, pass: SMTP_PASS },
+          ...timeouts,
+        },
   );
   return {
     async send(mail) {
@@ -65,6 +100,74 @@ function createSmtpSender(
         logger.info(
           { preview: nodemailer.getTestMessageUrl(info) },
           `mail de prueba: ${mail.subject}`,
+        );
+      }
+    },
+  };
+}
+
+export interface GmailApiOptions {
+  clientId: string;
+  clientSecret: string;
+  refreshToken: string;
+  from: string;
+}
+
+const gmailTokenUrl = 'https://oauth2.googleapis.com/token';
+const gmailSendUrl = 'https://gmail.googleapis.com/gmail/v1/users/me/messages/send';
+const gmailTimeoutMs = 15_000;
+
+/**
+ * Manda por la API de Gmail (HTTPS), porque Render free bloquea los puertos SMTP (D55).
+ * nodemailer arma el mensaje y se envía como `raw` en base64url; el access token se pide con
+ * el refresh token y se reusa hasta un minuto antes de que venza.
+ */
+export function createGmailApiSender(
+  options: GmailApiOptions,
+  fetchFn: typeof fetch = fetch,
+): MailSender {
+  const compiler = nodemailer.createTransport({ streamTransport: true, buffer: true });
+  let token: { value: string; expiresAt: number } | undefined;
+
+  async function accessToken(): Promise<string> {
+    if (token && Date.now() < token.expiresAt) return token.value;
+    const response = await fetchFn(gmailTokenUrl, {
+      method: 'POST',
+      body: new URLSearchParams({
+        client_id: options.clientId,
+        client_secret: options.clientSecret,
+        refresh_token: options.refreshToken,
+        grant_type: 'refresh_token',
+      }),
+      signal: AbortSignal.timeout(gmailTimeoutMs),
+    });
+    if (!response.ok) {
+      throw new Error(
+        `Gmail: no se pudo renovar el token (${response.status}) ${await response.text()}`,
+      );
+    }
+    const body = (await response.json()) as { access_token: string; expires_in: number };
+    token = { value: body.access_token, expiresAt: Date.now() + (body.expires_in - 60) * 1000 };
+    return token.value;
+  }
+
+  return {
+    async send(mail) {
+      const info = await compiler.sendMail({ from: options.from, ...mail });
+      const raw = info.message.toString('base64url');
+      const response = await fetchFn(gmailSendUrl, {
+        method: 'POST',
+        headers: {
+          authorization: `Bearer ${await accessToken()}`,
+          'content-type': 'application/json',
+        },
+        body: JSON.stringify({ raw }),
+        signal: AbortSignal.timeout(gmailTimeoutMs),
+      });
+      if (!response.ok) {
+        if (response.status === 401) token = undefined;
+        throw new Error(
+          `Gmail: no se pudo mandar el mail (${response.status}) ${await response.text()}`,
         );
       }
     },
