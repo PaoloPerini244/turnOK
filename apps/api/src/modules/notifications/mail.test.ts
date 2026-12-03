@@ -1,6 +1,11 @@
 import pino from 'pino';
 import { describe, expect, it, vi } from 'vitest';
-import { createGmailApiSender, createMemoryMailSender, skipDemoMails } from './mail.ts';
+import {
+  createGmailApiSender,
+  createMemoryMailSender,
+  createResendSender,
+  skipDemoMails,
+} from './mail.ts';
 
 describe('skipDemoMails', () => {
   it('no manda los mails a direcciones de la demo, sí los demás', async () => {
@@ -70,5 +75,50 @@ describe('createGmailApiSender', () => {
     const fetchFn = vi.fn(() => Promise.resolve(new Response('invalid_grant', { status: 400 })));
     const sender = createGmailApiSender(options, fetchFn as typeof fetch);
     await expect(sender.send(mail)).rejects.toThrow(/token \(400\)/);
+  });
+});
+
+describe('createResendSender', () => {
+  const mail = {
+    to: 'persona@example.com',
+    subject: 'Confirmá tu mail',
+    text: 'hola',
+    html: '<p>hola</p>',
+  };
+  const from = 'turnOK <no-reply@turnok.paoloperini.dev>';
+
+  it('manda el mail en JSON con la clave y el Reply-To', async () => {
+    const fetchFn = vi.fn<typeof fetch>(() => Promise.resolve(Response.json({ id: 'email-1' })));
+    const sender = createResendSender(
+      { apiKey: 're_test', from, replyTo: 'turnoknk@gmail.com' },
+      fetchFn,
+    );
+    await sender.send(mail);
+    const [url, init] = fetchFn.mock.calls[0] ?? [];
+    expect(url).toBe('https://api.resend.com/emails');
+    expect(new Headers(init?.headers).get('authorization')).toBe('Bearer re_test');
+    expect(JSON.parse(String(init?.body))).toEqual({
+      from,
+      to: ['persona@example.com'],
+      subject: 'Confirmá tu mail',
+      text: 'hola',
+      html: '<p>hola</p>',
+      reply_to: 'turnoknk@gmail.com',
+    });
+  });
+
+  it('sin Reply-To no lo manda', async () => {
+    const fetchFn = vi.fn<typeof fetch>(() => Promise.resolve(Response.json({ id: 'email-1' })));
+    await createResendSender({ apiKey: 're_test', from }, fetchFn).send(mail);
+    expect(JSON.parse(String(fetchFn.mock.calls[0]?.[1]?.body))).not.toHaveProperty('reply_to');
+  });
+
+  it('falla si Resend no acepta el mail', async () => {
+    const fetchFn = vi.fn(() =>
+      Promise.resolve(new Response('{"message":"domain not verified"}', { status: 403 })),
+    );
+    await expect(
+      createResendSender({ apiKey: 're_test', from }, fetchFn).send(mail),
+    ).rejects.toThrow(/Resend.*403.*domain not verified/);
   });
 });

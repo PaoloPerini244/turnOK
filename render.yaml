@@ -19,9 +19,9 @@ services:
         value: production
       - key: LOG_LEVEL
         value: info
-      # API de Gmail por HTTPS: Render free bloquea los puertos SMTP (D55).
+      # Resend por HTTPS desde el dominio propio (D56); Render free bloquea los puertos SMTP (D55).
       - key: MAIL_PROVIDER
-        value: gmail-api
+        value: resend
       # Los valores se cargan a mano en el panel de Render (nunca en el repo).
       - key: APP_URL
         sync: false
@@ -39,14 +39,12 @@ services:
       # Cifra los segundos factores: si se pierde, nadie puede entrar con su código (guardala aparte).
       - key: MFA_KEY
         sync: false
-      - key: GMAIL_CLIENT_ID
-        sync: false
-      - key: GMAIL_CLIENT_SECRET
-        sync: false
-      - key: GMAIL_REFRESH_TOKEN
+      - key: RESEND_API_KEY
         sync: false
       - key: MAIL_FROM
-        sync: false
+        value: turnOK <no-reply@turnok.paoloperini.dev>
+      - key: MAIL_REPLY_TO
+        value: turnoknk@gmail.com
       - key: S3_ENDPOINT
         value: https://br-soft-cloud-bcxfs8ax.storage.c-16.us-east-1.aws.neon.tech
       - key: S3_REGION
