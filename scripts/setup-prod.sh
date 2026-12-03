@@ -31,7 +31,6 @@ CRON_SECRET=$(openssl rand -base64 33 | tr -d '\n')
 PROXY_SECRET=$(openssl rand -base64 33 | tr -d '\n')
 MAIL_PROVIDER=resend
 MAIL_FROM="turnOK <no-reply@turnok.paoloperini.dev>"
-MAIL_REPLY_TO=turnoknk@gmail.com
 # Resend (D56): API key de envío (Resend › API Keys, «Sending access»).
 RESEND_API_KEY=COMPLETAR_re_…
 # Credencial de Neon «turnok-api» (proyecto turnok-prod › Settings › Credentials, storage:read y write).
