@@ -44,6 +44,10 @@ export type LoginInput = z.input<typeof loginInputSchema>;
 export const forgotPasswordInputSchema = z.object({ email: emailSchema });
 export type ForgotPasswordInput = z.input<typeof forgotPasswordInputSchema>;
 
+/** Reenvío del mail de confirmación sin sesión. */
+export const resendVerificationInputSchema = z.object({ email: emailSchema });
+export type ResendVerificationInput = z.input<typeof resendVerificationInputSchema>;
+
 export const resetPasswordInputSchema = z.object({
   token: linkTokenSchema,
   password: passwordSchema,

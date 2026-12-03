@@ -40,3 +40,25 @@ test('crear cuenta, salir y volver a entrar', async ({ page }) => {
   await expect(page).toHaveURL(/\/cuenta$/);
   await expect(page.getByText(email).first()).toBeVisible();
 });
+
+test('«Revisá tu mail» avisa de Spam y reenvía el mail sin sesión', async ({ page }) => {
+  const email = newEmail();
+  await page.goto('/registro');
+  await page.getByLabel('Nombre').fill('Persona E2E');
+  await page.getByLabel('Mail').fill(email);
+  await page.getByLabel('Contraseña').fill(password);
+  await page.getByRole('button', { name: 'Crear cuenta' }).click();
+
+  await expect(page.getByText('revisá Spam o Promociones')).toBeVisible();
+  await page.getByRole('button', { name: 'Reenviar mail' }).click();
+  await expect(page.getByText('te mandamos un mail nuevo')).toBeVisible();
+  // Cuenta regresiva: no deja pedirlo de nuevo enseguida.
+  await expect(page.getByRole('button', { name: /Reenviar mail \(\d+ s\)/ })).toBeDisabled();
+
+  // Desde «Entrar», con el mail sin confirmar, también se puede reenviar.
+  await page.goto('/entrar');
+  await login(page, email);
+  await expect(page.getByText('Mail o contraseña incorrectos')).toBeVisible();
+  await page.getByRole('button', { name: 'Reenviar mail' }).click();
+  await expect(page.getByText('te mandamos un mail nuevo')).toBeVisible();
+});

@@ -5,6 +5,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router';
 import { useLogin, useLoginMfa } from '../api/accounts.ts';
 import { ApiError } from '../api/client.ts';
 import { AuthCard } from '../components/auth-card.tsx';
+import { ResendVerification } from '../components/resend-verification.tsx';
 import { safeNext, zodRule } from '../forms.ts';
 
 export function LoginPage() {
@@ -81,7 +82,15 @@ export function LoginPage() {
               type="error"
               showIcon
               title={login.error.message}
-              description="¿Recién creaste la cuenta? Primero abrí el enlace que te mandamos por mail."
+              description={
+                login.error instanceof ApiError && login.error.status === 401 ? (
+                  <Flex vertical gap={8}>
+                    ¿Recién creaste la cuenta? Primero abrí el enlace que te mandamos por mail (si
+                    no lo ves, revisá Spam o Promociones).
+                    <ResendVerification key={login.variables.email} email={login.variables.email} />
+                  </Flex>
+                ) : undefined
+              }
             />
           </Form.Item>
         )}

@@ -233,6 +233,56 @@ describe('mails por cuenta', () => {
   });
 });
 
+describe('reenviar la confirmación sin sesión', () => {
+  const resend = (target: typeof app, email: string) =>
+    request(target).post('/api/v1/auth/resend-verification-public').send({ email });
+  const verifyMailsTo = (email: string) =>
+    mails.sent.filter((m) => m.to === email && m.text.includes('/verificar-mail')).length;
+
+  it('manda un enlace nuevo que confirma la cuenta', async () => {
+    const email = newEmail();
+    await signUp(email);
+    await queue.drain();
+    const before = verifyMailsTo(email);
+    const res = await resend(app, email);
+    expect(res.status).toBe(202);
+    expect(res.headers['set-cookie']).toBeUndefined();
+    const token = await linkTokenSentTo(email, '/verificar-mail');
+    expect(verifyMailsTo(email)).toBe(before + 1);
+    const verified = await request(app).post('/api/v1/auth/verify-email').send({ token });
+    expect(verified.status).toBe(200);
+  });
+
+  it('responde igual sin cuenta o con el mail ya confirmado, y no manda nada', async () => {
+    const missing = newEmail();
+    const { email: confirmed } = await register();
+    await queue.drain();
+    const before = mails.sent.length;
+    const [a, b] = [await resend(app, missing), await resend(app, confirmed)];
+    expect([a.status, b.status]).toEqual([202, 202]);
+    expect(a.body).toEqual(b.body);
+    await queue.drain();
+    expect(mails.sent.slice(before).some((m) => m.to === missing || m.to === confirmed)).toBe(
+      false,
+    );
+  });
+
+  it('limita los pedidos por mail', async () => {
+    const limited = buildApp({
+      ...relaxedLimits,
+      resendPerEmail: { limit: 2, windowMs: 60_000 },
+    }).app;
+    const email = newEmail();
+    expect((await resend(limited, email)).status).toBe(202);
+    expect((await resend(limited, email)).status).toBe(202);
+    expect((await resend(limited, email)).status).toBe(429);
+  });
+
+  it('rechaza un mail inválido', async () => {
+    expect((await resend(app, 'no-es-un-mail')).status).toBe(422);
+  });
+});
+
 describe('recuperar la contraseña', () => {
   it('cambia la contraseña con el enlace y cierra todas las sesiones', async () => {
     const { agent, email } = await register();
