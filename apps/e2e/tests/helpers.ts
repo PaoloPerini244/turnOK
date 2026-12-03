@@ -19,6 +19,69 @@ export async function confirmEmail(email: string) {
   }
 }
 
+/** La API de los E2E cifra el segundo factor con esta clave (`MFA_KEY` en playwright.config.ts). */
+export const e2eMfaKey = 'm'.repeat(32);
+export const knownEmailCode = '135790';
+const emailMfaAccounts = new Set<string>();
+
+/**
+ * El código por mail sale en un mail que los E2E no leen: espera a que la cola lo cree (vence 10
+ * minutos después del último envío) y pisa su hash con el de `knownEmailCode`, como hace la API.
+ */
+export async function setEmailCode(email: string, purpose: 'login' | 'setup' = 'login') {
+  const client = new pg.Client({ connectionString: process.env.DATABASE_URL });
+  await client.connect();
+  try {
+    for (let attempt = 0; attempt < 50; attempt++) {
+      const { rows } = await client.query<{ user_id: string }>(
+        `select c.user_id from mfa_email_codes c join users u on u.id = c.user_id
+          where u.email = $1 and c.purpose = $2 and c.code_hash is not null
+            and c.expires_at >= c.sent_at + interval '10 minutes'`,
+        [email, purpose],
+      );
+      const userId = rows[0]?.user_id;
+      if (userId) {
+        const hash = createHmac('sha256', e2eMfaKey)
+          .update(`email-code|${userId}|${purpose}|${knownEmailCode}`)
+          .digest('base64url');
+        await client.query(
+          'update mfa_email_codes set code_hash = $1, attempts = 0 where user_id = $2 and purpose = $3',
+          [hash, userId, purpose],
+        );
+        return knownEmailCode;
+      }
+      await new Promise((resolve) => setTimeout(resolve, 200));
+    }
+    throw new Error(`no se creó el código por mail de ${email}`);
+  } finally {
+    await client.end();
+  }
+}
+
+/**
+ * Corre el último envío un minuto atrás para que la API deje pedir otro («Reenviar») y borra el
+ * código anterior: así `setEmailCode` espera el nuevo.
+ */
+export async function allowEmailResend(email: string, purpose: 'login' | 'setup' = 'login') {
+  const client = new pg.Client({ connectionString: process.env.DATABASE_URL });
+  await client.connect();
+  try {
+    await client.query(
+      `update mfa_email_codes set sent_at = sent_at - interval '61 seconds',
+              code_hash = null, expires_at = null
+        where purpose = $2 and user_id = (select id from users where email = $1)`,
+      [email, purpose],
+    );
+  } finally {
+    await client.end();
+  }
+}
+
+export function rememberEmailMfa(email: string) {
+  totpSecrets.delete(email);
+  emailMfaAccounts.add(email);
+}
+
 /** Cuenta creada por la API, con el mail confirmado y la sesión en `request`. */
 export async function account(request: APIRequestContext, name = 'Cliente E2E') {
   const email = newEmail();
@@ -68,6 +131,7 @@ export async function totpCode(secret: string) {
 }
 
 export function rememberTotp(email: string, secret: string) {
+  emailMfaAccounts.delete(email);
   totpSecrets.set(email, secret);
 }
 
@@ -147,7 +211,10 @@ export async function login(page: Page, email: string) {
   await page.getByLabel('Contraseña').fill(password);
   await page.getByRole('button', { name: 'Entrar' }).click();
   const secret = totpSecrets.get(email);
-  if (secret) {
+  if (emailMfaAccounts.has(email)) {
+    await page.getByLabel('Código del mail').fill(await setEmailCode(email));
+    await page.getByRole('button', { name: 'Verificar' }).click();
+  } else if (secret) {
     await page.getByLabel('Código de la app').fill(await totpCode(secret));
     await page.getByRole('button', { name: 'Verificar' }).click();
   }

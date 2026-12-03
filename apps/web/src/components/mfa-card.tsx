@@ -1,7 +1,10 @@
-import { totpCodeSchema, type MfaDisableInput } from '@turnok/shared';
-import { Alert, Button, Card, Flex, Form, Input, Modal, QRCode, Typography } from 'antd';
+import { totpCodeSchema, type MfaDisableInput, type MfaMethod } from '@turnok/shared';
+import { Alert, Button, Card, Flex, Form, Input, Modal, QRCode, Radio, Typography } from 'antd';
 import { useState } from 'react';
 import {
+  useEmailMfaCode,
+  useEmailMfaEnable,
+  useEmailMfaStart,
   useMfaDisable,
   useMfaEnable,
   useMfaSetup,
@@ -10,12 +13,48 @@ import {
 } from '../api/accounts.ts';
 import { fieldErrorsOf, showFieldErrors } from '../api/client.ts';
 import { zodRule } from '../forms.ts';
+import { ResendCode } from './resend-code.tsx';
 
-/** Campo del código de 6 dígitos de la app autenticadora. */
-function CodeField() {
-  return (
+/** Campo del código de 6 dígitos de la app autenticadora o del mail. */
+function CodeField({ method = 'totp' }: { method?: MfaMethod }) {
+  return method === 'totp' ? (
     <Form.Item name="code" label="Código de la app" rules={[zodRule(totpCodeSchema)]}>
       <Input inputMode="numeric" autoComplete="one-time-code" maxLength={6} />
+    </Form.Item>
+  ) : (
+    <Form.Item
+      name="code"
+      label="Código del mail"
+      rules={[
+        { pattern: /^\s*\d{6}\s*$/, required: true, message: 'Ingresá los 6 dígitos del mail' },
+      ]}
+    >
+      <Input inputMode="numeric" autoComplete="one-time-code" maxLength={6} />
+    </Form.Item>
+  );
+}
+
+/** Con el mail activo, desactivar o regenerar pide un código que se manda en el momento. */
+function MailCodeSender() {
+  const send = useEmailMfaCode();
+  const resend = useEmailMfaCode();
+  return (
+    <Form.Item>
+      {send.isSuccess ? (
+        <Flex vertical gap={8}>
+          <Typography.Text>
+            Te mandamos un código a tu mail. Si no llega, revisá Spam o Promociones.
+          </Typography.Text>
+          <ResendCode mutation={resend} variables={undefined} />
+        </Flex>
+      ) : (
+        <Flex vertical gap={8} align="start">
+          <Button onClick={() => send.mutate()} loading={send.isPending}>
+            Mandarme el código por mail
+          </Button>
+          {send.error && <Alert type="error" showIcon title={send.error.message} />}
+        </Flex>
+      )}
     </Form.Item>
   );
 }
@@ -37,7 +76,7 @@ function RecoveryCodes({ codes, onDone }: { codes: string[]; onDone: () => void 
         type="warning"
         showIcon
         title="Guardá estos códigos ahora: no se vuelven a mostrar"
-        description="Cada uno sirve una vez para entrar si perdés el celular. Guardalos en tu gestor de contraseñas o en un lugar seguro."
+        description="Cada uno sirve una vez para entrar si perdés el celular o el acceso al mail. Guardalos en tu gestor de contraseñas o en un lugar seguro."
       />
       <Typography.Paragraph copyable={{ text }} style={{ marginBottom: 0 }}>
         <pre aria-label="Códigos de recuperación" style={{ margin: 0 }}>
@@ -54,34 +93,124 @@ function RecoveryCodes({ codes, onDone }: { codes: string[]; onDone: () => void 
   );
 }
 
-/** Activar: contraseña, escanear el QR y confirmar con el primer código. */
-function EnableFlow({ onCodes }: { onCodes: (codes: string[]) => void }) {
+function PasswordStep({
+  submit,
+  loading,
+  onCancel,
+}: {
+  submit: (
+    password: string,
+    form: ReturnType<typeof Form.useForm<{ password: string }>>[0],
+  ) => void;
+  loading: boolean;
+  onCancel: () => void;
+}) {
+  const [form] = Form.useForm<{ password: string }>();
+  return (
+    <Form
+      form={form}
+      layout="vertical"
+      requiredMark={false}
+      onFinish={({ password }) => submit(password, form)}
+    >
+      <Form.Item
+        name="password"
+        label="Tu contraseña"
+        rules={[{ required: true, message: 'Ingresá tu contraseña' }]}
+      >
+        <Input.Password autoComplete="current-password" />
+      </Form.Item>
+      <Flex gap="small" wrap>
+        <Button type="primary" htmlType="submit" loading={loading}>
+          Empezar
+        </Button>
+        <Button onClick={onCancel}>Cancelar</Button>
+      </Flex>
+    </Form>
+  );
+}
+
+/** Código por mail: contraseña, el código que llega al mail y los de recuperación. */
+function EmailEnableFlow({
+  onCodes,
+  onCancel,
+}: {
+  onCodes: (codes: string[]) => void;
+  onCancel: () => void;
+}) {
+  const start = useEmailMfaStart();
+  const resend = useEmailMfaStart();
+  const enable = useEmailMfaEnable();
+  const [codeForm] = Form.useForm<{ code: string }>();
+
+  if (!start.isSuccess) {
+    return (
+      <PasswordStep
+        loading={start.isPending}
+        onCancel={onCancel}
+        submit={(password, form) =>
+          start.mutate(password, { onError: (error) => showFieldErrors(form, error) })
+        }
+      />
+    );
+  }
+
+  return (
+    <Flex vertical gap="middle">
+      <Typography.Text>
+        Te mandamos un código de 6 dígitos a tu mail. Vence en 10 minutos.
+      </Typography.Text>
+      <Alert type="info" showIcon title="¿No llegó? Revisá Spam o Promociones." />
+      <Form
+        form={codeForm}
+        layout="vertical"
+        requiredMark={false}
+        onFinish={({ code }) =>
+          enable.mutate(code, {
+            onSuccess: (data) => onCodes(data.recoveryCodes),
+            onError: (error) => showFieldErrors(codeForm, error),
+          })
+        }
+      >
+        <CodeField method="email" />
+        {enable.error && fieldErrorsOf(enable.error).length === 0 && (
+          <Form.Item>
+            <Alert type="error" showIcon title={enable.error.message} />
+          </Form.Item>
+        )}
+        <Flex gap="small" wrap>
+          <Button type="primary" htmlType="submit" loading={enable.isPending}>
+            Activar
+          </Button>
+          <Button onClick={onCancel}>Cancelar</Button>
+        </Flex>
+      </Form>
+      <ResendCode mutation={resend} variables={start.variables} />
+    </Flex>
+  );
+}
+
+/** App autenticadora: contraseña, escanear el QR y confirmar con el primer código. */
+function EnableFlow({
+  onCodes,
+  onCancel,
+}: {
+  onCodes: (codes: string[]) => void;
+  onCancel: () => void;
+}) {
   const setup = useMfaSetup();
   const enable = useMfaEnable();
-  const [passwordForm] = Form.useForm<{ password: string }>();
   const [codeForm] = Form.useForm<{ code: string }>();
 
   if (!setup.data) {
     return (
-      <Form
-        form={passwordForm}
-        layout="vertical"
-        requiredMark={false}
-        onFinish={({ password }) =>
-          setup.mutate(password, { onError: (error) => showFieldErrors(passwordForm, error) })
+      <PasswordStep
+        loading={setup.isPending}
+        onCancel={onCancel}
+        submit={(password, form) =>
+          setup.mutate(password, { onError: (error) => showFieldErrors(form, error) })
         }
-      >
-        <Form.Item
-          name="password"
-          label="Tu contraseña"
-          rules={[{ required: true, message: 'Ingresá tu contraseña' }]}
-        >
-          <Input.Password autoComplete="current-password" />
-        </Form.Item>
-        <Button type="primary" htmlType="submit" loading={setup.isPending}>
-          Empezar
-        </Button>
-      </Form>
+      />
     );
   }
 
@@ -118,18 +247,28 @@ function EnableFlow({ onCodes }: { onCodes: (codes: string[]) => void }) {
             <Alert type="error" showIcon title={enable.error.message} />
           </Form.Item>
         )}
-        <Button type="primary" htmlType="submit" loading={enable.isPending}>
-          Activar
-        </Button>
+        <Flex gap="small" wrap>
+          <Button type="primary" htmlType="submit" loading={enable.isPending}>
+            Activar
+          </Button>
+          <Button onClick={onCancel}>Cancelar</Button>
+        </Flex>
       </Form>
     </Flex>
   );
 }
 
-/** Segundo factor en Mi cuenta: activar, códigos de recuperación y desactivar. */
+const methodNames: Record<MfaMethod, string> = {
+  totp: 'la app autenticadora',
+  email: 'código por mail',
+};
+
+/** Segundo factor en Mi cuenta: elegir el método, cambiarlo, códigos de recuperación y desactivar. */
 export function MfaCard() {
   const status = useMfaStatus();
-  const [enabling, setEnabling] = useState(false);
+  const [choice, setChoice] = useState<MfaMethod>('totp');
+  // El método que se está activando (también para pasarse de uno al otro).
+  const [enabling, setEnabling] = useState<MfaMethod | null>(null);
   const [codes, setCodes] = useState<string[] | null>(null);
   const [regenerating, setRegenerating] = useState(false);
   const [disabling, setDisabling] = useState(false);
@@ -137,9 +276,11 @@ export function MfaCard() {
   const disable = useMfaDisable();
   const [regenerateForm] = Form.useForm<{ code: string }>();
   const [disableForm] = Form.useForm<MfaDisableInput>();
+  const method = status.data?.method ?? 'totp';
+  const emailAllowed = status.data?.emailAllowed ?? false;
 
   const showCodes = (next: string[]) => {
-    setEnabling(false);
+    setEnabling(null);
     setRegenerating(false);
     setCodes(next);
   };
@@ -152,13 +293,34 @@ export function MfaCard() {
         status.error ? (
           <Alert type="error" showIcon title={status.error.message} />
         ) : null
+      ) : enabling === 'totp' ? (
+        <EnableFlow onCodes={showCodes} onCancel={() => setEnabling(null)} />
+      ) : enabling === 'email' ? (
+        <EmailEnableFlow onCodes={showCodes} onCancel={() => setEnabling(null)} />
       ) : status.data.enabled ? (
         <Flex vertical gap="middle" align="start">
           <Typography.Text>
-            Activado: para entrar te pedimos el código de tu app. Te quedan{' '}
-            {status.data.recoveryCodesLeft} códigos de recuperación.
+            Activado con {methodNames[method]}:{' '}
+            {method === 'email'
+              ? 'para entrar te mandamos un código a tu mail.'
+              : 'para entrar te pedimos el código de tu app.'}{' '}
+            Te quedan {status.data.recoveryCodesLeft} códigos de recuperación.
           </Typography.Text>
+          {method === 'email' && !emailAllowed && (
+            <Alert
+              type="warning"
+              showIcon
+              title="El panel de la plataforma pide la app autenticadora: cambiate a la app para entrar."
+            />
+          )}
           <Flex gap="small" wrap>
+            {method === 'email' ? (
+              <Button onClick={() => setEnabling('totp')}>Cambiar a la app autenticadora</Button>
+            ) : (
+              emailAllowed && (
+                <Button onClick={() => setEnabling('email')}>Cambiar a código por mail</Button>
+              )
+            )}
             <Button onClick={() => setRegenerating(true)}>Generar códigos nuevos</Button>
             {!status.data.required && (
               <Button danger onClick={() => setDisabling(true)}>
@@ -167,8 +329,6 @@ export function MfaCard() {
             )}
           </Flex>
         </Flex>
-      ) : enabling ? (
-        <EnableFlow onCodes={showCodes} />
       ) : (
         <Flex vertical gap="middle" align="start">
           {status.data.required && (
@@ -179,10 +339,34 @@ export function MfaCard() {
             />
           )}
           <Typography.Text>
-            Además de la contraseña, te pedimos un código de una app en tu celular. Si alguien
-            consigue tu contraseña, igual no puede entrar.
+            Además de la contraseña, te pedimos un código. Si alguien consigue tu contraseña, igual
+            no puede entrar.
           </Typography.Text>
-          <Button type="primary" onClick={() => setEnabling(true)}>
+          <Radio.Group
+            aria-label="Cómo querés recibir el código"
+            value={choice}
+            onChange={(event) => setChoice(event.target.value as MfaMethod)}
+          >
+            <Flex vertical gap="small">
+              <Radio value="totp">
+                App autenticadora (recomendado)
+                <br />
+                <Typography.Text type="secondary">
+                  Google Authenticator, 1Password, Authy… Funciona sin señal.
+                </Typography.Text>
+              </Radio>
+              <Radio value="email" disabled={!emailAllowed}>
+                Código por mail
+                <br />
+                <Typography.Text type="secondary">
+                  {emailAllowed
+                    ? 'Te mandamos un código cada vez que entrás. Más simple, pero menos seguro.'
+                    : 'El panel de la plataforma solo acepta la app.'}
+                </Typography.Text>
+              </Radio>
+            </Flex>
+          </Radio.Group>
+          <Button type="primary" onClick={() => setEnabling(choice)}>
             Activar el segundo factor
           </Button>
         </Flex>
@@ -213,7 +397,8 @@ export function MfaCard() {
         )}
       >
         <Typography.Paragraph>Los códigos que tenés ahora dejan de servir.</Typography.Paragraph>
-        <CodeField />
+        {method === 'email' && <MailCodeSender />}
+        <CodeField method={method} />
       </Modal>
 
       <Modal
@@ -247,7 +432,8 @@ export function MfaCard() {
         >
           <Input.Password autoComplete="current-password" />
         </Form.Item>
-        <CodeField />
+        {method === 'email' && <MailCodeSender />}
+        <CodeField method={method} />
         {disable.error && fieldErrorsOf(disable.error).length === 0 && (
           <Alert type="error" showIcon title={disable.error.message} />
         )}

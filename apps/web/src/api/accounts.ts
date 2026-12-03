@@ -66,11 +66,17 @@ export const useLogin = () =>
     }),
   );
 
-/** Segundo paso del login: código de la app o de recuperación. */
+/** Segundo paso del login: código de la app, del mail o de recuperación. */
 export const useLoginMfa = () =>
   useSessionMutation((code: string) =>
     apiRequest('/auth/login/mfa', { method: 'POST', body: { code }, schema: meSchema }),
   );
+
+/** Con el código por mail: otro código para el mismo intento de entrar (límite por minuto y por hora). */
+export const useLoginMfaResend = () =>
+  useMutation({
+    mutationFn: () => apiRequest('/auth/login/mfa/resend', { method: 'POST' }),
+  });
 
 const mfaKey = ['mfa'] as const;
 
@@ -96,6 +102,28 @@ export const useMfaEnable = () =>
   useMfaMutation((code: string) =>
     apiRequest('/me/mfa/enable', { method: 'POST', body: { code }, schema: recoveryCodesSchema }),
   );
+
+/** Código por mail, paso 1: pide la contraseña y manda un código (también para pasarse de la app al mail). */
+export const useEmailMfaStart = () =>
+  useMutation({
+    mutationFn: (password: string) =>
+      apiRequest('/me/mfa/email/start', { method: 'POST', body: { password } }),
+  });
+
+export const useEmailMfaEnable = () =>
+  useMfaMutation((code: string) =>
+    apiRequest('/me/mfa/email/enable', {
+      method: 'POST',
+      body: { code },
+      schema: recoveryCodesSchema,
+    }),
+  );
+
+/** Con el mail activo: un código para desactivar o generar códigos de recuperación nuevos. */
+export const useEmailMfaCode = () =>
+  useMutation({
+    mutationFn: () => apiRequest('/me/mfa/email/code', { method: 'POST' }),
+  });
 
 export const useMfaDisable = () =>
   useMfaMutation((input: MfaDisableInput) =>

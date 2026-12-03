@@ -25,6 +25,12 @@ test('el administrador de la plataforma ve el resumen, los negocios y las cuenta
   expect(
     (await request.post('/api/v1/auth/login', { data: { email: adminEmail, password } })).ok(),
   ).toBe(true);
+  // La plataforma solo acepta la app: el código por mail no se puede ni empezar.
+  const byEmail = await request.post('/api/v1/me/mfa/email/start', { data: { password } });
+  expect(byEmail.status()).toBe(403);
+  expect(((await byEmail.json()) as { error: { code: string } }).error.code).toBe(
+    'MFA_APP_REQUIRED',
+  );
   await enableMfa(request, adminEmail);
 
   await page.goto('/entrar?next=/plataforma');

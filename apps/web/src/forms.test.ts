@@ -1,6 +1,6 @@
 import { emailSchema } from '@turnok/shared';
 import { describe, expect, it } from 'vitest';
-import { zodRule } from './forms.ts';
+import { maskEmail, zodRule } from './forms.ts';
 
 type Validator = (rule: unknown, value: unknown) => Promise<void>;
 const validate = (value: unknown) =>
@@ -17,5 +17,16 @@ describe('zodRule', () => {
 
   it('trata un campo vacío como texto vacío', async () => {
     await expect(validate(undefined)).rejects.toThrow();
+  });
+});
+
+describe('maskEmail', () => {
+  it('deja ver el principio y el dominio', () => {
+    expect(maskEmail('paolo@gmail.com')).toBe('pa•••@gmail.com');
+  });
+
+  it('con un usuario corto muestra una letra', () => {
+    expect(maskEmail('ab@x.com')).toBe('a•••@x.com');
+    expect(maskEmail('a@x.com')).toBe('a•••@x.com');
   });
 });

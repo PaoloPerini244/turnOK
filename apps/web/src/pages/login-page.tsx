@@ -1,12 +1,19 @@
-import { demoPassword, demoUsers, emailSchema, type LoginInput } from '@turnok/shared';
+import {
+  demoPassword,
+  demoUsers,
+  emailSchema,
+  type LoginInput,
+  type MfaMethod,
+} from '@turnok/shared';
 import { Alert, Button, Flex, Form, Input, Typography } from 'antd';
 import { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
-import { useLogin, useLoginMfa } from '../api/accounts.ts';
+import { useLogin, useLoginMfa, useLoginMfaResend } from '../api/accounts.ts';
 import { ApiError } from '../api/client.ts';
 import { AuthCard } from '../components/auth-card.tsx';
+import { ResendCode } from '../components/resend-code.tsx';
 import { ResendVerification } from '../components/resend-verification.tsx';
-import { safeNext, zodRule } from '../forms.ts';
+import { maskEmail, safeNext, zodRule } from '../forms.ts';
 
 export function LoginPage() {
   const login = useLogin();
@@ -14,22 +21,25 @@ export function LoginPage() {
   const [params] = useSearchParams();
   const [form] = Form.useForm<LoginInput>();
 
-  const [needsCode, setNeedsCode] = useState(false);
+  // Con segundo factor, el método que pidió la API (con `email`, el código ya salió).
+  const [method, setMethod] = useState<MfaMethod | null>(null);
   const goNext = () => void navigate(safeNext(params.get('next')));
 
   const onFinish = (values: LoginInput) => {
     login.mutate(values, {
-      onSuccess: (data) => ('mfaRequired' in data ? setNeedsCode(true) : goNext()),
+      onSuccess: (data) => ('mfaRequired' in data ? setMethod(data.method) : goNext()),
     });
   };
 
-  if (needsCode) {
+  if (method && login.variables) {
     return (
       <SecondFactor
+        method={method}
+        email={login.variables.email}
         onDone={goNext}
         onRestart={() => {
           login.reset();
-          setNeedsCode(false);
+          setMethod(null);
         }}
       />
     );
@@ -102,13 +112,25 @@ export function LoginPage() {
   );
 }
 
-/** Segundo paso: código de la app o, si se perdió el celular, uno de recuperación. */
-function SecondFactor({ onDone, onRestart }: { onDone: () => void; onRestart: () => void }) {
+/** Segundo paso: código de la app o del mail o, si no hay acceso, uno de recuperación. */
+function SecondFactor({
+  method,
+  email,
+  onDone,
+  onRestart,
+}: {
+  method: MfaMethod;
+  email: string;
+  onDone: () => void;
+  onRestart: () => void;
+}) {
   const loginMfa = useLoginMfa();
+  const resend = useLoginMfaResend();
   const [recovery, setRecovery] = useState(false);
   const [form] = Form.useForm<{ code: string }>();
   // El desafío venció o se gastaron los intentos: hay que volver a poner la contraseña.
   const expired = loginMfa.error instanceof ApiError && loginMfa.error.status === 400;
+  const byEmail = method === 'email';
 
   return (
     <AuthCard title="Segundo factor">
@@ -118,14 +140,34 @@ function SecondFactor({ onDone, onRestart }: { onDone: () => void; onRestart: ()
         requiredMark={false}
         onFinish={({ code }) => loginMfa.mutate(code, { onSuccess: onDone })}
       >
-        <Typography.Paragraph>
-          {recovery
-            ? 'Escribí uno de los códigos de recuperación que guardaste al activar el segundo factor. Cada uno sirve una sola vez.'
-            : 'Abrí tu app autenticadora y escribí el código de 6 dígitos de turnOK.'}
-        </Typography.Paragraph>
+        {recovery ? (
+          <Typography.Paragraph>
+            Escribí uno de los códigos de recuperación que guardaste al activar el segundo factor.
+            Cada uno sirve una sola vez.
+          </Typography.Paragraph>
+        ) : byEmail ? (
+          <>
+            <Typography.Paragraph>
+              Te mandamos un código de 6 dígitos a <strong>{maskEmail(email)}</strong>. Vence en 10
+              minutos.
+            </Typography.Paragraph>
+            <Alert
+              type="info"
+              showIcon
+              style={{ marginBottom: 16 }}
+              title="¿No llegó? Revisá Spam o Promociones."
+            />
+          </>
+        ) : (
+          <Typography.Paragraph>
+            Abrí tu app autenticadora y escribí el código de 6 dígitos de turnOK.
+          </Typography.Paragraph>
+        )}
         <Form.Item
           name="code"
-          label={recovery ? 'Código de recuperación' : 'Código de la app'}
+          label={
+            recovery ? 'Código de recuperación' : byEmail ? 'Código del mail' : 'Código de la app'
+          }
           rules={[{ required: true, message: 'Ingresá el código' }]}
         >
           {recovery ? (
@@ -148,6 +190,11 @@ function SecondFactor({ onDone, onRestart }: { onDone: () => void; onRestart: ()
             Verificar
           </Button>
         )}
+        {byEmail && !recovery && !expired && (
+          <div style={{ marginTop: 8 }}>
+            <ResendCode mutation={resend} variables={undefined} />
+          </div>
+        )}
         <Button
           type="link"
           block
@@ -158,8 +205,12 @@ function SecondFactor({ onDone, onRestart }: { onDone: () => void; onRestart: ()
           }}
         >
           {recovery
-            ? 'Usar el código de la app'
-            : 'Perdí el celular: usar un código de recuperación'}
+            ? byEmail
+              ? 'Usar el código del mail'
+              : 'Usar el código de la app'
+            : byEmail
+              ? 'Usar un código de recuperación'
+              : 'Perdí el celular: usar un código de recuperación'}
         </Button>
       </Form>
     </AuthCard>

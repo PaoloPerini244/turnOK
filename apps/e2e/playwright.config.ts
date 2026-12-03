@@ -1,4 +1,5 @@
 import { defineConfig, devices } from '@playwright/test';
+import { e2eMfaKey } from './tests/helpers.ts';
 
 // E2E de los recorridos principales (ver 🛠️ Guía de desarrollo › Tests). Corren en el CI contra
 // un Postgres temporal: levantan la API (3100) y la web (5180, que pasa /api a la API).
@@ -31,6 +32,7 @@ export default defineConfig({
         DATABASE_URL: databaseUrl,
         DATABASE_URL_DIRECT: process.env.DATABASE_URL_DIRECT ?? databaseUrl,
         SESSION_SECRET: 's'.repeat(32),
+        MFA_KEY: e2eMfaKey,
         CRON_SECRET: 'c'.repeat(32),
         LOG_LEVEL: 'warn',
         PLATFORM_ADMINS: 'plataforma-e2e@example.com',
