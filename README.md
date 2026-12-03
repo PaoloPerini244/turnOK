@@ -13,7 +13,7 @@ Sistema de turnos online **multi-negocio**: cualquier negocio (peluquería, cons
 
 **[Ver la demo](https://turnok.paoloperini.dev)** · [Página de un negocio](https://turnok.paoloperini.dev/peluqueria-demo)
 
-<!-- GIF del recorrido: reservar → subir comprobante → aprobar (docs/demo.gif) -->
+![Recorrido de la demo: la página del negocio, reservar un turno, Mis turnos y la agenda del negocio en modo noche](docs/demo.gif)
 
 ## Qué hace
 
