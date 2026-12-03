@@ -7,6 +7,7 @@ import {
   mfaDisableInputSchema,
   mfaSetupInputSchema,
   registerInputSchema,
+  resendVerificationInputSchema,
   resetPasswordInputSchema,
   updateMeInputSchema,
   verifyEmailInputSchema,
@@ -57,6 +58,9 @@ export const defaultAuthLimits = {
   registerPerIp: { limit: 5, windowMs: HOUR },
   linkPerIp: { limit: 10, windowMs: MINUTE },
   resendPerUser: { limit: 3, windowMs: HOUR },
+  // Reenvío sin sesión: por IP y por mail (además de mailsPerAccount).
+  resendPerIp: { limit: 10, windowMs: HOUR },
+  resendPerEmail: { limit: 3, windowMs: HOUR },
   // Activar, desactivar y regenerar códigos: contra probar códigos con una sesión robada.
   mfaPerUser: { limit: 10, windowMs: HOUR },
 } satisfies Record<string, RateLimitRule>;
@@ -202,6 +206,19 @@ export function accountRoutes({
     async (_req, res) => {
       await accounts.resendVerification(authOf(res).user);
       res.sendStatus(204);
+    },
+  );
+
+  // Sin sesión, desde «Revisá tu mail» o «Entrar»: siempre 202, no revela si la cuenta existe.
+  router.post(
+    '/auth/resend-verification-public',
+    rateLimit('resendPerIp', limits.resendPerIp, byIp),
+    rateLimit('resendPerEmail', limits.resendPerEmail, byBodyEmail),
+    rateLimit('mailsPerAccount', limits.mailsPerAccount, byBodyEmail),
+    async (req, res) => {
+      const { email } = resendVerificationInputSchema.parse(req.body);
+      await accounts.resendVerificationByEmail(email);
+      res.sendStatus(202);
     },
   );
 

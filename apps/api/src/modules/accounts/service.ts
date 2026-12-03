@@ -49,6 +49,7 @@ export const jobs = {
   verificationRequested: 'account.verification-requested',
   passwordResetRequested: 'account.password-reset-requested',
   registeredAgain: 'account.registered-again',
+  verificationResendRequested: 'account.verification-resend-requested',
   securityNotice: 'account.security-notice',
 } as const;
 
@@ -297,6 +298,14 @@ export function createAccountsService(deps: AccountsDeps) {
       sendQueuedMails();
     },
 
+    /** Reenvío sin sesión: mismo trabajo y misma respuesta exista o no la cuenta (D49). */
+    async resendVerificationByEmail(email: string) {
+      await db
+        .transaction()
+        .execute((trx) => queue.send(trx, jobs.verificationResendRequested, { email }));
+      sendQueuedMails();
+    },
+
     async login(input: z.output<typeof loginInputSchema>, meta: RequestMeta) {
       const row = await repo.findUserByEmail(db, input.email);
       dummyHash ??= hashPassword('contraseña-de-relleno-para-igualar-tiempos');
@@ -516,6 +525,16 @@ export function createAccountsService(deps: AccountsDeps) {
       async [jobs.verificationRequested](data: unknown) {
         const { userId } = verificationJobSchema.parse(data);
         const user = await repo.findUserById(db, userId);
+        if (!user || user.email_verified_at) return;
+        const token = await issueLink(user.id, 'verify_email');
+        await mailSender.send(
+          verifyEmailMail(user.email, user.name, `${appUrl}/verificar-mail?token=${token}`),
+        );
+      },
+      /** Reenvío pedido sin sesión: solo si la cuenta existe y no confirmó el mail. */
+      async [jobs.verificationResendRequested](data: unknown) {
+        const { email } = passwordResetJobSchema.parse(data);
+        const user = await repo.findUserByEmail(db, email);
         if (!user || user.email_verified_at) return;
         const token = await issueLink(user.id, 'verify_email');
         await mailSender.send(

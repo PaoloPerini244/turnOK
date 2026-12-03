@@ -133,6 +133,13 @@ export const useResendVerification = () =>
     mutationFn: () => apiRequest('/auth/resend-verification', { method: 'POST' }),
   });
 
+/** Sin sesión: la API responde 202 exista o no la cuenta. */
+export const useResendVerificationPublic = () =>
+  useMutation({
+    mutationFn: (email: string) =>
+      apiRequest('/auth/resend-verification-public', { method: 'POST', body: { email } }),
+  });
+
 export const useForgotPassword = () =>
   useMutation({
     mutationFn: (input: ForgotPasswordInput) =>

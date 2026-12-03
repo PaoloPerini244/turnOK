@@ -14,7 +14,7 @@ export function ForgotPasswordPage() {
         <Result
           status="success"
           title="Revisá tu mail"
-          subTitle="Si hay una cuenta con ese mail, te mandamos un enlace para elegir una contraseña nueva. Vence en 15 minutos."
+          subTitle="Si hay una cuenta con ese mail, te mandamos un enlace para elegir una contraseña nueva. Vence en 15 minutos. Si no lo ves, revisá Spam o Promociones."
           extra={<Link to="/entrar">Volver a entrar</Link>}
         />
       </AuthCard>

@@ -4,6 +4,7 @@ import { Link } from 'react-router';
 import { useRegister } from '../api/accounts.ts';
 import { fieldErrorsOf, showFieldErrors } from '../api/client.ts';
 import { AuthCard } from '../components/auth-card.tsx';
+import { ResendVerification } from '../components/resend-verification.tsx';
 import { zodRule } from '../forms.ts';
 
 export function RegisterPage() {
@@ -22,7 +23,8 @@ export function RegisterPage() {
         <Result
           status="success"
           title="Revisá tu mail"
-          subTitle={`Te mandamos un mail a ${register.variables.email}. Abrí el enlace para confirmarlo y entrar.`}
+          subTitle={`Te mandamos un mail a ${register.variables.email}. Abrí el enlace para confirmarlo y entrar. Si no lo ves en unos minutos, revisá Spam o Promociones.`}
+          extra={<ResendVerification email={register.variables.email} />}
         />
       </AuthCard>
     );
