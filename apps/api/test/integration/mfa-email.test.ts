@@ -178,8 +178,9 @@ describe('segundo factor por mail', () => {
       tick();
       expect((await agent.post('/api/v1/auth/login/mfa/resend')).status).toBe(202);
     }
-    tick();
-    expect((await agent.post('/api/v1/auth/login/mfa/resend')).status).toBe(429);
+    // El desafío vive 5 minutos: otro login (no manda código, ya van 5) y el reenvío se corta.
+    const { agent: later } = await passwordStep(email);
+    expect((await later.post('/api/v1/auth/login/mfa/resend')).status).toBe(429);
     await queue.drain();
 
     // Sin desafío no hay reenvío.
