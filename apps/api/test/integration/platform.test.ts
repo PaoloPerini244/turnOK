@@ -320,6 +320,9 @@ describe('seguridad, auditoría, operación y privacidad (Hito 19)', () => {
   });
 
   it('operación: pulso del cron, cola, base y backups', async () => {
+    // Antes de la primera corrida del cron también responde (si este archivo corre primero).
+    const before = await admin.get('/api/v1/platform/operation');
+    expect(before.status).toBe(200);
     const cron = await request(app).post('/api/v1/internal/cron').set('X-Cron-Secret', cronSecret);
     expect(cron.body).toHaveProperty('oldPlatformEvents');
     const res = await admin.get('/api/v1/platform/operation');

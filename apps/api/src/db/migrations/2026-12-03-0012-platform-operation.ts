@@ -168,10 +168,11 @@ as $fn$
     'cron', (
       select jsonb_build_object(
         'lastAt', platform.iso(max(created_at)),
-        'lastFailed', (
-          select coalesce(e.data->'failed', '[]') from public.platform_events e
+        -- Sin corridas, lista vacía (la subconsulta sin filas da null).
+        'lastFailed', coalesce((
+          select e.data->'failed' from public.platform_events e
           where e.kind = 'cron.run' order by e.created_at desc limit 1
-        ),
+        ), '[]'),
         'runs24h', count(*) filter (where created_at >= now() - interval '24 hours')
       )
       from public.platform_events
