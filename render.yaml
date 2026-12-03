@@ -43,8 +43,6 @@ services:
         sync: false
       - key: MAIL_FROM
         value: turnOK <no-reply@turnok.paoloperini.dev>
-      - key: MAIL_REPLY_TO
-        value: turnoknk@gmail.com
       - key: S3_ENDPOINT
         value: https://br-soft-cloud-bcxfs8ax.storage.c-16.us-east-1.aws.neon.tech
       - key: S3_REGION
