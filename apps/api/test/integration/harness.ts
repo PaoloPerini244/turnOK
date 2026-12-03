@@ -84,7 +84,7 @@ export function buildTestApp(deps: {
     authLimits: deps.authLimits ?? relaxedLimits,
     proxySecret: deps.proxySecret,
     requireAdminMfa: deps.requireAdminMfa ?? false,
-    platform: createPlatformService({ db }),
+    platform: createPlatformService({ db, logger }),
     platformAdmins: deps.platformAdmins ?? [],
     checkDatabase: () => checkDatabase(db),
   });

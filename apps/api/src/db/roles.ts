@@ -15,7 +15,7 @@ grant usage on schema public to turnok_api;
 grant select, insert, update, delete on all tables in schema public to turnok_api;
 revoke all on kysely_migration, kysely_migration_lock from turnok_api;
 -- Lo que solo se agrega: la API no lo edita ni lo borra.
-revoke update, delete on audit_log, platform_audit_log, product_events, notifications_sent from turnok_api;
+revoke update, delete on audit_log, platform_audit_log, platform_events, product_events, notifications_sent from turnok_api;
 grant usage on all sequences in schema public to turnok_api;
 
 -- Cola de pg-boss: la instala y la actualiza el dueño; la API solo la usa.

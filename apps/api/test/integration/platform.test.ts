@@ -1,8 +1,12 @@
 import { randomUUID } from 'node:crypto';
 import {
+  platformAuditRowSchema,
   platformBusinessRowSchema,
   platformBusinessSchema,
+  platformOperationSchema,
   platformPageSchema,
+  platformPrivacySchema,
+  platformSecuritySchema,
   platformSummarySchema,
   platformUserRowSchema,
 } from '@turnok/shared';
@@ -13,7 +17,7 @@ import { createDatabase } from '../../src/db/database.ts';
 import { stepAt, totpCode } from '../../src/modules/accounts/totp.ts';
 import { createMemoryMailSender } from '../../src/modules/notifications/mail.ts';
 import { createJobQueue, type JobQueue } from '../../src/modules/notifications/queue.ts';
-import { buildTestApp, logger } from './harness.ts';
+import { buildTestApp, cronSecret, logger } from './harness.ts';
 
 // Panel de la plataforma (Hito 17). Corre contra el Postgres temporal del CI, con turnok_api.
 const url = process.env.DATABASE_URL_DIRECT ?? process.env.DATABASE_URL;
@@ -237,6 +241,115 @@ describe('negocios y cuentas (Hito 18)', () => {
   });
 });
 
+describe('seguridad, auditoría, operación y privacidad (Hito 19)', () => {
+  let victim: { email: string; agent: ReturnType<typeof request.agent> };
+  let noMfaOwner: string;
+  let businessId: string;
+
+  beforeAll(async () => {
+    victim = await person();
+    // Un login fallido de una cuenta que existe.
+    const failed = await request(app)
+      .post('/api/v1/auth/login')
+      .send({ email: victim.email, password: 'no es esta clave' });
+    expect(failed.status).toBe(401);
+    // Un administrador de negocio que después apagó el segundo factor.
+    const owner = await person();
+    noMfaOwner = owner.email;
+    await enableMfa(owner.agent);
+    const created = await owner.agent.post('/api/v1/businesses').send({
+      name: 'Taller Sin Factor',
+      slug: `sin-factor-${randomUUID().slice(0, 8)}`,
+      timezone: 'America/Argentina/Buenos_Aires',
+    });
+    expect(created.status).toBe(201);
+    businessId = (created.body as { business: { id: string } }).business.id;
+    await db
+      .updateTable('users')
+      .set({ totp_enabled_at: null })
+      .where('email', '=', noMfaOwner)
+      .execute();
+  });
+
+  it('seguridad: logins fallidos, cambios de seguridad y administradores sin segundo factor', async () => {
+    const res = await admin.get('/api/v1/platform/security');
+    expect(res.status).toBe(200);
+    const security = platformSecuritySchema.parse(res.body);
+    expect(security.counts.loginFailed7d).toBeGreaterThanOrEqual(1);
+    expect(security.counts.securityChanges7d).toBeGreaterThanOrEqual(1);
+    expect(security.recent).toContainEqual(
+      expect.objectContaining({ kind: 'login.failed', email: victim.email }),
+    );
+    expect(security.recent).toContainEqual(
+      expect.objectContaining({ kind: 'security.mfa_enabled', email: adminEmail }),
+    );
+    expect(security.adminsWithoutMfa).toContainEqual({ email: noMfaOwner, businesses: 1 });
+    // Sin IP ni la contraseña probada.
+    const body = JSON.stringify(res.body);
+    expect(body).not.toContain('no es esta clave');
+    expect(body).not.toMatch(/"ip"|127\.0\.0\.1|::1/);
+  });
+
+  it('auditoría: filtra por alcance, actor, negocio y fechas, con cursor', async () => {
+    const mine = await admin.get(
+      `/api/v1/platform/audit?scope=platform&actor=${encodeURIComponent(adminEmail)}&limit=2`,
+    );
+    expect(mine.status).toBe(200);
+    const page = platformPageSchema(platformAuditRowSchema).parse(mine.body);
+    expect(page.data).toHaveLength(2);
+    expect(page.data.every((r) => r.scope === 'platform' && r.actorEmail === adminEmail)).toBe(
+      true,
+    );
+    // La consulta misma ya quedó en la auditoría (se registra antes de leer).
+    expect(page.data.map((r) => r.data?.section)).toEqual(['audit', 'security']);
+    const next = await admin.get(
+      `/api/v1/platform/audit?scope=platform&actor=${encodeURIComponent(adminEmail)}&limit=2&cursor=${encodeURIComponent(page.nextCursor ?? '')}`,
+    );
+    const page2 = platformPageSchema(platformAuditRowSchema).parse(next.body);
+    expect(page2.data.map((r) => r.id)).not.toContain(page.data[0]?.id);
+
+    // Por negocio: solo su auditoría, sin los datos.
+    const byBusiness = await admin.get(`/api/v1/platform/audit?businessId=${businessId}`);
+    const rows = platformPageSchema(platformAuditRowSchema).parse(byBusiness.body).data;
+    expect(rows.every((r) => r.businessId === businessId && r.data === null)).toBe(true);
+
+    const future = await admin.get('/api/v1/platform/audit?from=2999-01-01');
+    expect(platformPageSchema(platformAuditRowSchema).parse(future.body).data).toEqual([]);
+    expect((await admin.get('/api/v1/platform/audit?from=ayer')).status).toBe(422);
+    expect((await admin.get('/api/v1/platform/audit?scope=otro')).status).toBe(422);
+  });
+
+  it('operación: pulso del cron, cola, base y backups', async () => {
+    const cron = await request(app).post('/api/v1/internal/cron').set('X-Cron-Secret', cronSecret);
+    expect(cron.body).toHaveProperty('oldPlatformEvents');
+    const res = await admin.get('/api/v1/platform/operation');
+    expect(res.status).toBe(200);
+    const operation = platformOperationSchema.parse(res.body);
+    expect(operation.cron.lastAt).not.toBeNull();
+    expect(operation.cron.runs24h).toBeGreaterThanOrEqual(1);
+    expect(operation.database.sizeBytes).toBeGreaterThan(0);
+    expect(operation.database.limitBytes).toBe(512 * 1024 * 1024);
+    expect(operation.backups).toBe('paused');
+  });
+
+  it('privacidad: las exportaciones de datos quedan registradas', async () => {
+    expect((await victim.agent.get('/api/v1/me/export')).status).toBe(200);
+    const res = await admin.get('/api/v1/platform/privacy');
+    const privacy = platformPrivacySchema.parse(res.body);
+    expect(privacy.exports30).toBeGreaterThanOrEqual(1);
+    expect(privacy.recent).toContainEqual(
+      expect.objectContaining({ kind: 'privacy.export', email: victim.email }),
+    );
+  });
+
+  it('para cualquier otra cuenta, estas secciones no existen', async () => {
+    for (const path of ['security', 'audit', 'operation', 'privacy']) {
+      expectHidden(await victim.agent.get(`/api/v1/platform/${path}`));
+      expectHidden(await request(app).get(`/api/v1/platform/${path}`));
+    }
+  });
+});
+
 describe('permisos en la base', () => {
   it('turnok_api solo agrega a la auditoría de la plataforma y no puede crear funciones ahí', async () => {
     await expect(sql`update platform_audit_log set action = 'x'`.execute(db)).rejects.toThrow(
@@ -245,6 +358,10 @@ describe('permisos en la base', () => {
     await expect(sql`delete from platform_audit_log`.execute(db)).rejects.toThrow(
       /permission denied/,
     );
+    await expect(sql`update platform_events set kind = 'x'`.execute(db)).rejects.toThrow(
+      /permission denied/,
+    );
+    await expect(sql`delete from platform_events`.execute(db)).rejects.toThrow(/permission denied/);
     await expect(
       sql`create function platform.otra() returns int language sql as 'select 1'`.execute(db),
     ).rejects.toThrow(/permission denied/);

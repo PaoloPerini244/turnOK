@@ -5,6 +5,7 @@ import type { Logger } from 'pino';
 import { pinoHttp } from 'pino-http';
 import { maskUrl } from './logger.ts';
 import { errorHandler, notFoundHandler } from './http/errors.ts';
+import { reportErrors } from './modules/platform/report-errors.ts';
 import { originCheck } from './http/origin-check.ts';
 import { proxyGate } from './http/proxy-gate.ts';
 import { byIp, createMemoryLimitStore, rateLimit, type LimitStore } from './http/rate-limit.ts';
@@ -132,8 +133,10 @@ export function createApp({
         },
         orphanFiles: () => files.purgeOrphans(),
         oldReceipts: () => payments.purgeOldReceipts(),
+        oldPlatformEvents: () => platform.purgeEvents(),
       },
       drain: drainQueue,
+      onRun: ({ failed }) => platform.record('cron.run', { data: { failed } }),
     }),
   );
   if (proxySecret) api.use(proxyGate(proxySecret));
@@ -170,6 +173,7 @@ export function createApp({
   app.use('/api/v1', api);
 
   app.use(notFoundHandler);
+  app.use(reportErrors(platform));
   app.use(errorHandler);
   return app;
 }
