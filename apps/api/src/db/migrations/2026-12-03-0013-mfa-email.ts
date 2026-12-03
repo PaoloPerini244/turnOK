@@ -59,9 +59,10 @@ async function rewritePlatformFunctions(db: Kysely<unknown>, direction: 'up' | '
     begin
       for fn in
         select p.oid from pg_proc p join pg_namespace n on n.oid = p.pronamespace
-        where n.nspname = 'platform' and pg_get_functiondef(p.oid) like '%totp_enabled_at%'
+        where n.nspname = 'platform' and p.prokind = 'f'
       loop
         def := pg_get_functiondef(fn.oid);
+        continue when def not like '%totp_enabled_at%';
         def := regexp_replace(def, ${sql.lit(notNullFrom)}, ${sql.lit(notNullTo)}, 'g');
         def := regexp_replace(def, ${sql.lit(nullFrom)}, ${sql.lit(nullTo)}, 'g');
         execute def;
