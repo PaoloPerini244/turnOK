@@ -88,15 +88,13 @@ describe('createResendSender', () => {
   const from = 'turnOK <no-reply@turnok.paoloperini.dev>';
 
   it('manda el mail en JSON con la clave y el Reply-To', async () => {
-    const fetchFn = vi.fn((..._args: Parameters<typeof fetch>) =>
-      Promise.resolve(Response.json({ id: 'email-1' })),
-    );
+    const fetchFn = vi.fn<typeof fetch>(() => Promise.resolve(Response.json({ id: 'email-1' })));
     const sender = createResendSender(
       { apiKey: 're_test', from, replyTo: 'turnoknk@gmail.com' },
       fetchFn,
     );
     await sender.send(mail);
-    const [url, init] = fetchFn.mock.calls[0]!;
+    const [url, init] = fetchFn.mock.calls[0] ?? [];
     expect(url).toBe('https://api.resend.com/emails');
     expect(new Headers(init?.headers).get('authorization')).toBe('Bearer re_test');
     expect(JSON.parse(String(init?.body))).toEqual({
@@ -110,11 +108,9 @@ describe('createResendSender', () => {
   });
 
   it('sin Reply-To no lo manda', async () => {
-    const fetchFn = vi.fn((..._args: Parameters<typeof fetch>) =>
-      Promise.resolve(Response.json({ id: 'email-1' })),
-    );
+    const fetchFn = vi.fn<typeof fetch>(() => Promise.resolve(Response.json({ id: 'email-1' })));
     await createResendSender({ apiKey: 're_test', from }, fetchFn).send(mail);
-    expect(JSON.parse(String(fetchFn.mock.calls[0]![1]?.body))).not.toHaveProperty('reply_to');
+    expect(JSON.parse(String(fetchFn.mock.calls[0]?.[1]?.body))).not.toHaveProperty('reply_to');
   });
 
   it('falla si Resend no acepta el mail', async () => {
