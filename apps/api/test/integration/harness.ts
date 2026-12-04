@@ -34,7 +34,7 @@ export function buildTestApp(deps: {
   authLimits?: AuthLimits;
   isPasswordPwned?: (password: string) => Promise<boolean>;
   now?: () => Date;
-  /** Para simular pedidos que llegan por el proxy de Pages con la IP del cliente. */
+  /** Para simular pedidos que llegan por el proxy del Worker del front con la IP del cliente. */
   proxySecret?: string;
   /** Los tests del segundo factor lo prenden; el resto no lo activa en cada administrador. */
   requireAdminMfa?: boolean;

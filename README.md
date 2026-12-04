@@ -41,21 +41,21 @@ Los datos de la demo se reinician cada noche y los mails a `@demo.turnok` no se 
 
 ## Stack
 
-| Capa          | Tecnología                                                                |
-| ------------- | ------------------------------------------------------------------------- |
-| Frontend      | React + Vite + TypeScript, Ant Design, React Router, TanStack Query       |
-| Backend       | Node.js 24 + Express 5 + TypeScript (monolito modular)                    |
-| Base de datos | PostgreSQL en Neon, con Kysely y sus migraciones                          |
-| Validación    | Zod, con esquemas compartidos entre front y back (`packages/shared`)      |
-| Calidad       | ESLint, Prettier, Vitest, Supertest, Playwright + axe y Semgrep           |
-| Hosting       | Cloudflare Pages + Worker, Render, Neon (base y archivos) (planes gratis) |
+| Capa          | Tecnología                                                           |
+| ------------- | -------------------------------------------------------------------- |
+| Frontend      | React + Vite + TypeScript, Ant Design, React Router, TanStack Query  |
+| Backend       | Node.js 24 + Express 5 + TypeScript (monolito modular)               |
+| Base de datos | PostgreSQL en Neon, con Kysely y sus migraciones                     |
+| Validación    | Zod, con esquemas compartidos entre front y back (`packages/shared`) |
+| Calidad       | ESLint, Prettier, Vitest, Supertest, Playwright + axe y Semgrep      |
+| Hosting       | Cloudflare Workers, Render, Neon (base y archivos) (planes gratis)   |
 
 ## Estructura
 
 ```text
 apps/
   api/          API Express (módulos en src/modules, base en src/db)
-  web/          SPA con React + Vite + Ant Design (y la Pages Function /api en functions/)
+  web/          SPA con React + Vite + Ant Design (y el Worker que la sirve y hace de proxy /api, en worker/)
   cron-worker/  Worker de Cloudflare que dispara las tareas programadas
   e2e/          tests de punta a punta con Playwright
 packages/
@@ -66,7 +66,7 @@ packages/
 
 ```mermaid
 flowchart LR
-  U[Navegador] --> P[Cloudflare Pages<br/>SPA + Function /api]
+  U[Navegador] --> P[Cloudflare Worker<br/>SPA + proxy /api]
   P -- X-Proxy-Secret --> A[API Express<br/>Render]
   W[Cloudflare Worker<br/>cron cada 15 min] --> A
   A --> DB[(Postgres en Neon<br/>datos + cola pg-boss)]
@@ -81,7 +81,7 @@ Un **monolito modular** (un módulo por dominio en `apps/api/src/modules`) con *
 - **La API no es dueña de la base.** Se conecta con un rol con permisos mínimos (no puede borrar tablas, saltar RLS ni tocar migraciones); el dueño solo migra y carga la demo. Los permisos se reaplican en cada `db:migrate`, así cubren tablas nuevas y bases restauradas. Los tiempos máximos de consulta van en el rol, porque el pooler no pasa parámetros de arranque.
 - **Cola de mails sobre Postgres con patrón outbox.** pg-boss guarda el trabajo en la misma transacción que el cambio: si la reserva se deshace, el mail no existe; si se guarda, el mail sale aunque la API se caiga. Tiene reintentos y cola de fallidos, sin sumar Redis ni otro servicio.
 - **Nada consulta la base de forma continua.** Neon gratis tiene horas de cómputo contadas y se apaga sin uso, así que la cola no queda escuchando: los trabajos se procesan al confirmar la transacción, y vencimientos y recordatorios corren cada 15 min desde un Worker de Cloudflare. El costo aceptado es hasta 15 min de demora en esas tareas.
-- **La API solo atiende a través de Cloudflare.** La Pages Function manda un secreto compartido y la IP real del cliente; sin el secreto, la API responde 403. Así nadie llama directo a Render para falsificar la IP y esquivar los límites de intentos.
+- **La API solo atiende a través de Cloudflare.** El Worker del front manda un secreto compartido y la IP real del cliente; sin el secreto, la API responde 403. Así nadie llama directo a Render para falsificar la IP y esquivar los límites de intentos.
 - **Login propio**, con argon2id, cookie `__Host-` y límites por cuenta e IP. El registro no revela si un mail ya existe y hay segundo factor (TOTP o por mail), obligatorio para administradores.
 - **Caché solo en el borde para lo público.** La página del negocio se cachea 60 s en Cloudflare; la disponibilidad y todo lo que tiene sesión va sin caché, para no mostrar huecos que ya no existen. La agenda se actualiza con consultas periódicas, no con WebSocket ni SSE.
 - **Contratos compartidos.** Los esquemas Zod de `packages/shared` validan en el back todo lo que entra y tipan los formularios del front.

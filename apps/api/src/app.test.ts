@@ -167,7 +167,7 @@ describe('API base', () => {
       .set('X-Booking-Token', token)
       .set('X-Proxy-Secret', 'p'.repeat(32))
       .set('X-Client-IP', '203.0.113.7')
-      .set('Referer', 'https://turnok.pages.dev/restablecer-clave?token=secreto-del-referer');
+      .set('Referer', 'https://turnok.paoloperini.dev/restablecer-clave?token=secreto-del-referer');
     expect(res.status).toBe(200);
     const log = lines.join('');
     expect(log).toContain('/api/v1/public/booking');

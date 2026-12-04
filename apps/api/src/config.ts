@@ -30,7 +30,7 @@ const envSchema = z
     DATABASE_URL_DIRECT: z.url({ protocol: /^postgres(ql)?$/ }),
     SESSION_SECRET: secret,
     CRON_SECRET: secret,
-    /** Lo comparte con la Pages Function de Cloudflare (D44); obligatorio en producción. */
+    /** Lo comparte con el Worker del front en Cloudflare (D44); obligatorio en producción. */
     PROXY_SECRET: secret.optional(),
     /** Cifra los secretos del segundo factor (TOTP) en la base; obligatoria en producción. */
     MFA_KEY: secret.optional(),
