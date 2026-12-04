@@ -62,6 +62,30 @@ packages/
   shared/     esquemas Zod y tipos compartidos
 ```
 
+## Arquitectura y decisiones
+
+```mermaid
+flowchart LR
+  U[Navegador] --> P[Cloudflare Pages<br/>SPA + Function /api]
+  P -- X-Proxy-Secret --> A[API Express<br/>Render]
+  W[Cloudflare Worker<br/>cron cada 15 min] --> A
+  A --> DB[(Postgres en Neon<br/>datos + cola pg-boss)]
+  A --> S[(Neon Object Storage<br/>archivos)]
+  A --> M[Resend<br/>mails]
+```
+
+Un **monolito modular** (un módulo por dominio en `apps/api/src/modules`) con **una sola base Postgres**, todo en planes gratis. Las decisiones que más pesan:
+
+- **El doble turno lo impide la base, no el código.** Una restricción de exclusión (`EXCLUDE USING gist`) sobre el profesional y el rango horario de los turnos activos, preparación incluida. Dos reservas simultáneas no pueden pisarse; se descartó validar solo en el código (falla con pedidos a la vez) y el aislamiento serializable (obliga a reintentar).
+- **Aislamiento entre negocios en dos capas.** Cada consulta filtra por negocio en el código y, además, **Row Level Security**: dentro de cada transacción del negocio (`withTenant`) la API toma un rol sin login con `set local role` y fija el negocio como variable local. Funciona con el pooler de Neon sin otra cadena de conexión.
+- **La API no es dueña de la base.** Se conecta con un rol con permisos mínimos (no puede borrar tablas, saltar RLS ni tocar migraciones); el dueño solo migra y carga la demo. Los permisos se reaplican en cada `db:migrate`, así cubren tablas nuevas y bases restauradas. Los tiempos máximos de consulta van en el rol, porque el pooler no pasa parámetros de arranque.
+- **Cola de mails sobre Postgres con patrón outbox.** pg-boss guarda el trabajo en la misma transacción que el cambio: si la reserva se deshace, el mail no existe; si se guarda, el mail sale aunque la API se caiga. Tiene reintentos y cola de fallidos, sin sumar Redis ni otro servicio.
+- **Nada consulta la base de forma continua.** Neon gratis tiene horas de cómputo contadas y se apaga sin uso, así que la cola no queda escuchando: los trabajos se procesan al confirmar la transacción, y vencimientos y recordatorios corren cada 15 min desde un Worker de Cloudflare. El costo aceptado es hasta 15 min de demora en esas tareas.
+- **La API solo atiende a través de Cloudflare.** La Pages Function manda un secreto compartido y la IP real del cliente; sin el secreto, la API responde 403. Así nadie llama directo a Render para falsificar la IP y esquivar los límites de intentos.
+- **Login propio**, con argon2id, cookie `__Host-` y límites por cuenta e IP. El registro no revela si un mail ya existe y hay segundo factor (TOTP o por mail), obligatorio para administradores.
+- **Caché solo en el borde para lo público.** La página del negocio se cachea 60 s en Cloudflare; la disponibilidad y todo lo que tiene sesión va sin caché, para no mostrar huecos que ya no existen. La agenda se actualiza con consultas periódicas, no con WebSocket ni SSE.
+- **Contratos compartidos.** Los esquemas Zod de `packages/shared` validan en el back todo lo que entra y tipan los formularios del front.
+
 ## Levantarlo en local
 
 Requisitos: Node.js 24 y pnpm (`corepack enable pnpm`). No hace falta Docker: la base de desarrollo está en [Neon](https://neon.tech) (plan gratis).
