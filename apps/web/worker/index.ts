@@ -1,23 +1,27 @@
 /**
- * Pages Function: todo `/api/*` del front va a la API en Render (mismo origen, así la cookie de
- * sesión es de primera parte). Manda el secreto del proxy y la IP real del cliente (D44), y guarda
- * en la caché del borde las respuestas públicas (`Cache-Control: public`, por ejemplo la página
- * de un negocio) por lo que diga la API.
+ * Worker del front (D57). Los archivos del build los sirve Cloudflare directo (SPA y `_headers`);
+ * solo `/api/*` pasa por acá (`run_worker_first`) y va a la API en Render, en el mismo origen para
+ * que la cookie de sesión sea de primera parte. Manda el secreto del proxy y la IP real del cliente
+ * (D44), y guarda en la caché del borde las respuestas públicas (`Cache-Control: public`, por
+ * ejemplo la página de un negocio) por lo que diga la API.
  */
-interface Env {
+export interface Env {
   API_ORIGIN: string;
   PROXY_SECRET: string;
+  ASSETS: { fetch(request: Request): Promise<Response> };
 }
 
-interface Context {
-  request: Request;
-  env: Env;
+export interface ExecutionContext {
   waitUntil(promise: Promise<unknown>): void;
 }
 
 const hopHeaders = ['x-proxy-secret', 'x-client-ip', 'x-forwarded-for', 'host'];
 
-export async function onRequest({ request, env, waitUntil }: Context): Promise<Response> {
+export async function proxyApi(
+  request: Request,
+  env: Env,
+  ctx: ExecutionContext,
+): Promise<Response> {
   const url = new URL(request.url);
   const target = new URL(url.pathname + url.search, env.API_ORIGIN);
   const cacheable = request.method === 'GET';
@@ -49,7 +53,15 @@ export async function onRequest({ request, env, waitUntil }: Context): Promise<R
     /\bpublic\b/.test(cacheControl) &&
     !response.headers.has('Set-Cookie')
   ) {
-    waitUntil(edgeCache.put(request, response.clone()));
+    ctx.waitUntil(edgeCache.put(request, response.clone()));
   }
   return response;
 }
+
+export default {
+  fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
+    const { pathname } = new URL(request.url);
+    if (pathname === '/api' || pathname.startsWith('/api/')) return proxyApi(request, env, ctx);
+    return env.ASSETS.fetch(request);
+  },
+};

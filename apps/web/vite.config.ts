@@ -26,7 +26,7 @@ export default defineConfig({
   server: {
     port: 5180,
     strictPort: true,
-    // En desarrollo, /api va a la API local (en producción lo hace la Pages Function).
+    // En desarrollo, /api va a la API local (en producción lo hace el Worker, `worker/index.ts`).
     proxy: { '/api': 'http://localhost:3100' },
   },
 });

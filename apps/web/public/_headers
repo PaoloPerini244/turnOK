@@ -1,4 +1,4 @@
-# Cabeceras de Cloudflare Pages (las de /api las pone la API).
+# Cabeceras de los archivos estáticos del Worker (las de /api las pone la API).
 /*
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
