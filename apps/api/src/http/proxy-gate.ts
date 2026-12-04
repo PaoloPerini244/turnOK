@@ -11,8 +11,8 @@ function sameSecret(a: string, b: string): boolean {
 }
 
 /**
- * En producción, la API se usa solo a través de la Pages Function de Cloudflare (D44): esa
- * función manda `X-Proxy-Secret` y la IP real del cliente en `X-Client-IP` (sale de
+ * En producción, la API se usa solo a través del Worker del front en Cloudflare (D44, D57):
+ * ese Worker manda `X-Proxy-Secret` y la IP real del cliente en `X-Client-IP` (sale de
  * `CF-Connecting-IP`, que no se puede falsificar). Sin el secreto, la API responde 403, así nadie
  * se saltea el proxy para inventar su IP y esquivar los límites por IP. `/health` e `/internal`
  * van antes de esta puerta: el Worker de cron las llama directo a Render.

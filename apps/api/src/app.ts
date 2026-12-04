@@ -53,7 +53,7 @@ export interface AppDeps extends HealthDeps {
   requireAdminMfa?: boolean;
   /** Dominio público del almacenamiento para las imágenes (CSP `img-src`). */
   publicFilesUrl?: string | undefined;
-  /** Secreto de la Pages Function: si está, la API solo atiende a través del proxy (D44). */
+  /** Secreto del Worker del front: si está, la API solo atiende a través del proxy (D44). */
   proxySecret?: string | undefined;
 }
 

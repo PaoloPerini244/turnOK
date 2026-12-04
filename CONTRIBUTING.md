@@ -19,7 +19,7 @@ Para entender por qué el código está armado así, leé antes [Arquitectura y 
 | `apps/api/src/http`             | Errores, cookies, límites de intentos y la puerta del proxy                        |
 | `apps/api/test/integration`     | Tests de integración contra Postgres                                               |
 | `apps/web/src/pages`            | Pantallas: públicas, `panel/` (negocio), `booking/` y `platform/`                  |
-| `apps/web/functions`            | Pages Function que hace de proxy hacia la API                                      |
+| `apps/web/worker`               | Worker que sirve la SPA y hace de proxy hacia la API                               |
 | `apps/cron-worker`              | Worker que dispara las tareas programadas cada 15 min                              |
 | `apps/e2e`                      | Tests de punta a punta con Playwright                                              |
 | `packages/shared`               | Esquemas Zod y tipos compartidos entre front y back                                |
