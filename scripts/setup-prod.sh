@@ -4,7 +4,7 @@
 #
 # 1. Genera CRON_SECRET y PROXY_SECRET y arma .env.production.local (ignorado por git) con todo
 #    lo que va en Render, incluidas las cadenas del proyecto de Neon de producción.
-# 2. Carga PROXY_SECRET y API_ORIGIN en Cloudflare Pages y CRON_SECRET en el Worker.
+# 2. Carga PROXY_SECRET y API_ORIGIN en el Worker del front (turnok) y CRON_SECRET en el de cron.
 # 3. Crea el environment «production» de GitHub con sus variables y los secretos conocidos.
 #
 # Uso: scripts/setup-prod.sh [URL de la API en Render]
@@ -54,9 +54,9 @@ if ! grep -q '^DATABASE_URL=postgresql://turnok_api' "$ENV_FILE"; then
   (cd apps/api && MIGRATION_DATABASE_URL="$(neon_url)" node src/scripts/api-role-password.ts "$ENV_FILE")
 fi
 
-# Pages: se corre fuera de apps/cron-worker para que wrangler no lea el wrangler.jsonc del Worker.
-(cd "$(mktemp -d)" && value PROXY_SECRET | "$WRANGLER" pages secret put PROXY_SECRET --project-name turnok)
-(cd "$(mktemp -d)" && printf %s "$API_ORIGIN" | "$WRANGLER" pages secret put API_ORIGIN --project-name turnok)
+# Worker del front (turnok): se corre en apps/web para que wrangler lea su wrangler.jsonc.
+(cd apps/web && value PROXY_SECRET | "$WRANGLER" secret put PROXY_SECRET)
+(cd apps/web && printf %s "$API_ORIGIN" | "$WRANGLER" secret put API_ORIGIN)
 (cd apps/cron-worker && value CRON_SECRET | "$WRANGLER" secret put CRON_SECRET)
 
 gh api -X PUT "repos/$REPO/environments/production" > /dev/null
@@ -66,6 +66,6 @@ printf %s "$CLOUDFLARE_ACCOUNT_ID" | gh secret set CLOUDFLARE_ACCOUNT_ID --env p
 gh variable set NEON_PROJECT_ID --env production -R "$REPO" --body "$NEON_PROJECT_ID"
 gh variable set APP_URL --env production -R "$REPO" --body "$APP_URL"
 gh variable set API_ORIGIN --env production -R "$REPO" --body "$API_ORIGIN"
-echo "✔ Pages, Worker y GitHub listos. Faltan en GitHub (gh secret set <NOMBRE> --env production):"
+echo "✔ Workers y GitHub listos. Faltan en GitHub (gh secret set <NOMBRE> --env production):"
 echo "  NEON_API_KEY, CLOUDFLARE_API_TOKEN y RENDER_DEPLOY_HOOK_URL."
 echo "  Los backups se preparan aparte: scripts/setup-backups.sh"
