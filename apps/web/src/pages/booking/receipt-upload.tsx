@@ -4,10 +4,13 @@ import { useUploadReceipt } from '../../api/payments.ts';
 import { pesos } from '../panel/panel-context.ts';
 import { whenLabel } from './format.ts';
 
-/** Estado del cobro de un turno `PENDING_PAYMENT` y el botón para subir el comprobante. */
-export function ReceiptUpload({ booking, onSent }: { booking: Booking; onSent?: () => void }) {
+/**
+ * Estado del cobro de un turno `PENDING_PAYMENT` y el botón para subir el comprobante (desde el
+ * enlace del mail: `token` es el de ese enlace).
+ */
+export function ReceiptUpload({ booking, token }: { booking: Booking; token: string }) {
   const { message } = App.useApp();
-  const upload = useUploadReceipt();
+  const upload = useUploadReceipt(token);
   const { receipt } = booking;
 
   if (receipt?.status === 'PENDING_REVIEW') {
@@ -27,16 +30,10 @@ export function ReceiptUpload({ booking, onSent }: { booking: Booking; onSent?: 
     } else if (file.size > RECEIPT_MAX_BYTES) {
       void message.error('El comprobante puede pesar hasta 5 MB');
     } else {
-      upload.mutate(
-        { bookingId: booking.id, file },
-        {
-          onSuccess: () => {
-            void message.success('Comprobante enviado');
-            onSent?.();
-          },
-          onError: (error) => void message.error(error.message),
-        },
-      );
+      upload.mutate(file, {
+        onSuccess: () => void message.success('Comprobante enviado'),
+        onError: (error) => void message.error(error.message),
+      });
     }
     return false;
   };

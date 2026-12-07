@@ -6,17 +6,23 @@ import {
   type ReceiptStatus,
 } from '@turnok/shared';
 import { z } from 'zod';
+import { bookingTokenHeader } from './bookings.ts';
 import { apiRequest } from './client.ts';
 
-/** El cliente sube el comprobante: pide la URL, sube directo al almacenamiento y confirma. */
-export function useUploadReceipt() {
+/**
+ * El cliente sube el comprobante desde el enlace del mail, sin cuenta: pide la URL, sube directo
+ * al almacenamiento y confirma.
+ */
+export function useUploadReceipt(token: string) {
   const queryClient = useQueryClient();
+  const headers = bookingTokenHeader(token);
   return useMutation({
-    mutationFn: async ({ bookingId, file }: { bookingId: string; file: File }) => {
-      const upload = await apiRequest(`/me/bookings/${bookingId}/receipt/upload-url`, {
+    mutationFn: async (file: File) => {
+      const upload = await apiRequest('/public/booking/receipt/upload-url', {
         method: 'POST',
         body: { contentType: file.type, sizeBytes: file.size },
         schema: receiptUploadSchema,
+        headers,
       });
       const res = await fetch(upload.uploadUrl, {
         method: 'PUT',
@@ -24,19 +30,13 @@ export function useUploadReceipt() {
         body: file,
       });
       if (!res.ok) throw new Error('No se pudo subir el comprobante. Probá de nuevo.');
-      await apiRequest(`/me/bookings/${bookingId}/receipt`, {
+      await apiRequest('/public/booking/receipt', {
         method: 'POST',
         body: { fileId: upload.fileId },
+        headers,
       });
     },
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['my-bookings'] }),
-  });
-}
-
-/** El cliente pide su comprobante: URL firmada de 5 minutos, en el momento de abrirla. */
-export function ownReceiptUrl(bookingId: string) {
-  return apiRequest(`/me/bookings/${bookingId}/receipt/file-url`, {
-    schema: z.object({ url: z.string() }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['booking-token', token] }),
   });
 }
 

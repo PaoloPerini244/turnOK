@@ -12,7 +12,7 @@ import { byIp, createMemoryLimitStore, rateLimit, type LimitStore } from './http
 import { accountRoutes, createRequireAuth, type AuthLimits } from './modules/accounts/routes.ts';
 import type { AccountsService } from './modules/accounts/service.ts';
 import type { AvailabilityService } from './modules/availability/service.ts';
-import { bookingRoutes } from './modules/bookings/routes.ts';
+import { bookingRoutes, bookingToken } from './modules/bookings/routes.ts';
 import type { BookingsService } from './modules/bookings/service.ts';
 import { businessRoutes } from './modules/businesses/routes.ts';
 import type { BusinessesService } from './modules/businesses/service.ts';
@@ -157,8 +157,13 @@ export function createApp({
     }),
   );
   api.use('/platform', platformRoutes({ platform, requireAuth, isPlatformAdmin }));
-  api.use(receiptRoutes({ payments, requireAuth }));
-  api.use(bookingRoutes({ bookings, requireAuth }));
+  api.use(
+    receiptRoutes({
+      payments,
+      bookingIdByToken: (req) => bookings.idByToken(bookingToken(req)),
+    }),
+  );
+  api.use(bookingRoutes({ bookings }));
   api.use(
     businessRoutes({
       businesses,

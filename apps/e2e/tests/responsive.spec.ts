@@ -35,7 +35,7 @@ for (const viewport of viewports) {
 
     await page.goto('/entrar');
     await login(page, business.owner.email);
-    await expect(page).toHaveURL(/\/cuenta$/);
+    await expect(page).toHaveURL(/\/panel\/[^/]+$/); // con un solo negocio, directo a su panel
     await expectFits(page);
     for (const section of ['', '/agenda', '/servicios', '/recursos', '/equipo']) {
       await page.goto(`/panel/${business.businessId}${section}`);
@@ -51,8 +51,9 @@ for (const viewport of viewports) {
     await expect(page).toHaveURL(/\/servicios$/);
 
     await page.getByRole('button', { name: /menú de la cuenta/ }).click();
-    await page.getByRole('menuitem', { name: 'Mis turnos' }).click();
-    await expect(page).toHaveURL(/\/mis-turnos$/);
+    // «Mi cuenta» también está en la barra lateral: el del menú desplegable.
+    await page.locator('.ant-dropdown').getByRole('menuitem', { name: 'Mi cuenta' }).click();
+    await expect(page).toHaveURL(/\/cuenta$/);
     await expectFits(page);
   });
 }

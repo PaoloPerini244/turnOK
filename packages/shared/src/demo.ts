@@ -7,5 +7,12 @@ export const demoPassword = 'turnok-demo-2026';
 export const demoUsers = [
   { role: 'Administradora', email: 'admin@demo.turnok', name: 'Laura (administradora)' },
   { role: 'Empleada', email: 'empleado@demo.turnok', name: 'Ana (empleada)' },
-  { role: 'Cliente', email: 'cliente@demo.turnok', name: 'Carlos (cliente)' },
 ] as const;
+/** Quien reservó los turnos de ejemplo: un cliente sin cuenta (reserva sin entrar). */
+export const demoCustomer = {
+  name: 'Carlos Gómez',
+  email: 'carlos@example.com',
+  phone: '+54 11 5555-0102',
+} as const;
+/** Cuenta del cliente de la demo de antes (hasta el Hito 31): el seed la borra. */
+export const legacyDemoCustomerEmail = 'cliente@demo.turnok';

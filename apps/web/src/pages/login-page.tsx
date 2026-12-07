@@ -3,6 +3,7 @@ import {
   demoUsers,
   emailSchema,
   type LoginInput,
+  type Me,
   type MfaMethod,
 } from '@turnok/shared';
 import { Alert, Button, Flex, Form, Input, Typography } from 'antd';
@@ -13,7 +14,7 @@ import { ApiError } from '../api/client.ts';
 import { AuthCard } from '../components/auth-card.tsx';
 import { ResendCode } from '../components/resend-code.tsx';
 import { ResendVerification } from '../components/resend-verification.tsx';
-import { maskEmail, safeNext, zodRule } from '../forms.ts';
+import { homePath, maskEmail, safeNext, zodRule } from '../forms.ts';
 
 export function LoginPage() {
   const login = useLogin();
@@ -23,11 +24,11 @@ export function LoginPage() {
 
   // Con segundo factor, el método que pidió la API (con `email`, el código ya salió).
   const [method, setMethod] = useState<MfaMethod | null>(null);
-  const goNext = () => void navigate(safeNext(params.get('next')));
+  const goNext = (me: Me) => void navigate(safeNext(params.get('next'), homePath(me)));
 
   const onFinish = (values: LoginInput) => {
     login.mutate(values, {
-      onSuccess: (data) => ('mfaRequired' in data ? setMethod(data.method) : goNext()),
+      onSuccess: (data) => ('mfaRequired' in data ? setMethod(data.method) : goNext(data)),
     });
   };
 
@@ -65,7 +66,8 @@ export function LoginPage() {
                 <Button
                   key={user.email}
                   size="small"
-                  onClick={() => form.setFieldsValue({ email: user.email, password: demoPassword })}
+                  loading={login.isPending && login.variables.email === user.email}
+                  onClick={() => onFinish({ email: user.email, password: demoPassword })}
                 >
                   {user.role}
                 </Button>
@@ -121,7 +123,7 @@ function SecondFactor({
 }: {
   method: MfaMethod;
   email: string;
-  onDone: () => void;
+  onDone: (me: Me) => void;
   onRestart: () => void;
 }) {
   const loginMfa = useLoginMfa();

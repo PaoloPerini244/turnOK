@@ -55,6 +55,10 @@ async function person() {
   return { agent, email };
 }
 
+const statusOf = async (id: string) =>
+  (await db.selectFrom('bookings').select('status').where('id', '=', id).executeTakeFirstOrThrow())
+    .status;
+
 /** Negocio sin cobro con un turno confirmado pasado mañana a las 10 (hora del negocio). */
 async function confirmedBooking() {
   const owner = await person();
@@ -88,11 +92,22 @@ async function confirmedBooking() {
 
   const day = new Date(Date.now() + 2 * 86_400_000).toISOString().slice(0, 10);
   const startsAt = `${day}T10:00:00-03:00`;
-  const client = await person();
-  const res = await client.agent
-    .post('/api/v1/bookings')
+  // El cliente reserva sin cuenta.
+  const client = {
+    name: 'Cliente',
+    email: `cliente-${randomUUID()}@example.com`,
+    phone: '351 555 0000',
+  };
+  const res = await request(app)
+    .post('/api/v1/public/bookings')
     .set('Idempotency-Key', randomUUID())
-    .send({ businessSlug: slug, serviceId: service.body.id, resourceId, startsAt })
+    .send({
+      businessSlug: slug,
+      serviceId: service.body.id,
+      resourceId,
+      startsAt,
+      customer: client,
+    })
     .expect(201);
   expect(res.body.booking.status).toBe('CONFIRMED');
   return {
@@ -144,8 +159,14 @@ describe('tareas programadas', () => {
 
   it('un turno cancelado no recibe recordatorio', async () => {
     const booking = await confirmedBooking();
-    await booking.client.agent
-      .post(`/api/v1/me/bookings/${booking.bookingId}/cancel`)
+    await queue.drain();
+    const mail = mails.sent.findLast(
+      (m) => m.to === booking.client.email && m.text.includes('/turnos/ver'),
+    );
+    const token = mail && /token=([\w-]+)/.exec(mail.text)?.[1];
+    await request(app)
+      .post('/api/v1/public/booking/cancel')
+      .set('X-Booking-Token', token ?? '')
       .send({})
       .expect(200);
     travelTo(booking.startsAtMs - 23 * HOUR);
@@ -163,17 +184,11 @@ describe('tareas programadas', () => {
     const booking = await confirmedBooking();
     travelTo(booking.startsAtMs + 30 * 60_000);
     await cron();
-    const during = await booking.client.agent
-      .get(`/api/v1/me/bookings/${booking.bookingId}`)
-      .expect(200);
-    expect(during.body.status).toBe('CONFIRMED');
+    expect(await statusOf(booking.bookingId)).toBe('confirmed');
 
     travelTo(booking.startsAtMs + 61 * 60_000);
     await cron();
-    const after = await booking.client.agent
-      .get(`/api/v1/me/bookings/${booking.bookingId}`)
-      .expect(200);
-    expect(after.body.status).toBe('COMPLETED');
+    expect(await statusOf(booking.bookingId)).toBe('completed');
     offsetMs = 0;
 
     const events = await db

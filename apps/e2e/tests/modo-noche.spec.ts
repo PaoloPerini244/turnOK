@@ -34,13 +34,13 @@ test('pantallas en modo noche', async ({ page, request }) => {
 
   await page.goto('/entrar');
   await login(page, business.owner.email);
-  await expect(page).toHaveURL(/\/cuenta$/);
+  await expect(page).toHaveURL(/\/panel\/[^/]+$/); // con un solo negocio, directo a su panel
   await expectAccessible(page);
   for (const section of ['agenda', 'clientes', 'servicios', 'reglas', 'equipo']) {
     await page.goto(`/panel/${business.businessId}/${section}`);
     await expectAccessible(page);
   }
-  await page.goto('/mis-turnos');
+  await page.goto('/cuenta');
   await expectAccessible(page);
 });
 

@@ -1,6 +1,6 @@
 import { emailSchema } from '@turnok/shared';
 import { describe, expect, it } from 'vitest';
-import { maskEmail, zodRule } from './forms.ts';
+import { homePath, maskEmail, publicUrl, zodRule } from './forms.ts';
 
 type Validator = (rule: unknown, value: unknown) => Promise<void>;
 const validate = (value: unknown) =>
@@ -28,5 +28,26 @@ describe('maskEmail', () => {
   it('con un usuario corto muestra una letra', () => {
     expect(maskEmail('ab@x.com')).toBe('a•••@x.com');
     expect(maskEmail('a@x.com')).toBe('a•••@x.com');
+  });
+});
+
+describe('homePath', () => {
+  const business = (id: string) => ({ businessId: id, name: id, slug: id, role: 'ADMIN' as const });
+
+  it('con un solo negocio va directo a su panel', () => {
+    expect(homePath({ businesses: [business('b1')] })).toBe('/panel/b1');
+  });
+  it('sin negocios o con varios va a la cuenta', () => {
+    expect(homePath({ businesses: [] })).toBe('/cuenta');
+    expect(homePath({ businesses: [business('b1'), business('b2')] })).toBe('/cuenta');
+    expect(homePath(null)).toBe('/cuenta');
+  });
+});
+
+describe('publicUrl', () => {
+  it('arma el enlace completo con el dominio', () => {
+    expect(publicUrl('cuadrado', 'https://turnok.paoloperini.dev')).toBe(
+      'https://turnok.paoloperini.dev/cuadrado',
+    );
   });
 });

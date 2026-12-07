@@ -55,7 +55,7 @@ export function useAvailability(
   });
 }
 
-/** Reservar: la clave de idempotencia es una por intento y se reusa si se reintenta. */
+/** Reservar sin cuenta: la clave de idempotencia es una por intento y se reusa si se reintenta. */
 export function useCreateBooking() {
   const queryClient = useQueryClient();
   return useMutation({
@@ -66,51 +66,17 @@ export function useCreateBooking() {
       input: CreateBookingInput;
       idempotencyKey: string;
     }) =>
-      apiRequest('/bookings', {
+      apiRequest('/public/bookings', {
         method: 'POST',
         body: input,
         headers: { 'Idempotency-Key': idempotencyKey },
         schema: createdBookingSchema,
       }),
     onSettled: () => queryClient.invalidateQueries({ queryKey: ['availability'] }),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['my-bookings'] }),
   });
 }
 
-export function useMyBookings(scope: 'UPCOMING' | 'PAST') {
-  return useQuery({
-    queryKey: ['my-bookings', scope],
-    queryFn: () =>
-      apiRequest(`/me/bookings?scope=${scope}&limit=50`, { schema: page(bookingSchema) }),
-  });
-}
-
-export function useMyBookingActions() {
-  const queryClient = useQueryClient();
-  const done = () => queryClient.invalidateQueries({ queryKey: ['my-bookings'] });
-  return {
-    cancel: useMutation({
-      mutationFn: (id: string) =>
-        apiRequest(`/me/bookings/${id}/cancel`, {
-          method: 'POST',
-          body: {},
-          schema: bookingSchema,
-        }),
-      onSuccess: done,
-    }),
-    reschedule: useMutation({
-      mutationFn: ({ id, input }: { id: string; input: RescheduleInput }) =>
-        apiRequest(`/me/bookings/${id}/reschedule`, {
-          method: 'POST',
-          body: input,
-          schema: bookingSchema,
-        }),
-      onSuccess: done,
-    }),
-  };
-}
-
-/** El token del comprobante viaja en una cabecera, no en la URL de la API (ver 🔐 Seguridad). */
+/** El token del enlace del mail viaja en una cabecera, no en la URL de la API (ver 🔐 Seguridad). */
 export const bookingTokenHeader = (token: string) => ({ 'X-Booking-Token': token });
 
 export function useBookingByToken(token: string) {

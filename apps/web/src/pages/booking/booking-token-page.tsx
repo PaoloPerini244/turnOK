@@ -3,9 +3,13 @@ import { Link, useSearchParams } from 'react-router';
 import { bookingTokenHeader, useBookingByToken, useCancelByToken } from '../../api/bookings.ts';
 import { downloadFile } from '../../api/client.ts';
 import { statusLabels, whenLabel } from './format.ts';
+import { ReceiptUpload } from './receipt-upload.tsx';
 import { AppShell } from '../../components/app-shell.tsx';
 
-/** `/turnos/ver?token=`: ver, cancelar o agregar al calendario desde el mail, sin cuenta. */
+/**
+ * `/turnos/ver?token=`: ver, cancelar, agregar al calendario o subir el comprobante desde el mail,
+ * sin cuenta.
+ */
 export function BookingTokenPage() {
   const [params] = useSearchParams();
   const token = params.get('token') ?? '';
@@ -19,8 +23,8 @@ export function BookingTokenPage() {
         <Result
           status="404"
           title="Este enlace ya no sirve"
-          subTitle="Cada mail nuevo del turno trae un enlace nuevo. Buscá el último o entrá a tu cuenta."
-          extra={<Link to="/mis-turnos">Ir a mis turnos</Link>}
+          subTitle="Cada mail nuevo del turno trae un enlace nuevo: buscá el último que te mandamos."
+          extra={<Link to="/">Ir al inicio</Link>}
         />
       </AppShell>
     );
@@ -49,6 +53,15 @@ export function BookingTokenPage() {
             <Typography.Text>{whenLabel(b.startsAt)}</Typography.Text>
             {b.business.address && (
               <Typography.Text type="secondary">{b.business.address}</Typography.Text>
+            )}
+            {b.status === 'PENDING_PAYMENT' && <ReceiptUpload booking={b} token={token} />}
+            {b.receipt?.status === 'REJECTED' && b.receipt.rejectReason && (
+              <Alert
+                type="warning"
+                showIcon
+                title="El negocio rechazó el comprobante"
+                description={b.receipt.rejectReason}
+              />
             )}
             {cancel.isError && <Alert type="error" showIcon title={cancel.error.message} />}
             {active && (

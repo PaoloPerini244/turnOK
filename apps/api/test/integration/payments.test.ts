@@ -115,19 +115,43 @@ async function freeSlots(business: Business) {
   return { day, slots: res.body.slots as { startsAt: string; resourceIds: string[] }[] };
 }
 
-function reserve(
-  agent: ReturnType<typeof request.agent>,
-  business: Business,
-  startsAt: string,
-  key: string = randomUUID(),
-) {
-  return agent.post('/api/v1/bookings').set('Idempotency-Key', key).send({
-    businessSlug: business.slug,
-    serviceId: business.serviceId,
-    resourceId: business.resourceId,
-    startsAt,
-  });
+/** Cliente sin cuenta, con su propia IP (el límite de reservas va por IP y por mail). */
+function guest() {
+  const n = () => Math.floor(Math.random() * 250) + 1;
+  return {
+    name: 'Cliente',
+    email: newEmail(),
+    phone: '+54 351 555-0000',
+    ip: `10.${n()}.${n()}.${n()}`,
+  };
 }
+type Guest = ReturnType<typeof guest>;
+
+function reserve(client: Guest, business: Business, startsAt: string) {
+  return request(app)
+    .post('/api/v1/public/bookings')
+    .set('Idempotency-Key', randomUUID())
+    .set('X-Forwarded-For', client.ip)
+    .send({
+      businessSlug: business.slug,
+      serviceId: business.serviceId,
+      resourceId: business.resourceId,
+      startsAt,
+      customer: { name: client.name, email: client.email, phone: client.phone },
+    });
+}
+
+/** Lo que hace el cliente desde el enlace del mail (el token va en una cabecera). */
+function viaLink(token: string) {
+  return {
+    get: (path: string) => request(app).get(path).set('X-Booking-Token', token),
+    post: (path: string) => request(app).post(path).set('X-Booking-Token', token),
+  };
+}
+type Link = ReturnType<typeof viaLink>;
+
+/** El enlace del último mail que le llegó al cliente (cada mail trae un token nuevo). */
+const link = async (client: Guest) => viaLink(await linkSentTo(client.email, '/turnos/ver'));
 
 /** Negocio que cobra el total por transferencia, con 30 minutos para subir el comprobante. */
 async function chargingBusiness() {
@@ -146,29 +170,22 @@ async function chargingBusiness() {
 
 async function pendingBooking(business: Business, hour: string) {
   const { day } = await freeSlots(business);
-  const client = await person();
-  const res = await reserve(client.agent, business, `${day}T${hour}:00-03:00`).expect(201);
+  const client = guest();
+  const res = await reserve(client, business, `${day}T${hour}:00-03:00`).expect(201);
   expect(res.body.booking.status).toBe('PENDING_PAYMENT');
   expect(res.body.payment).toMatchObject({ alias: 'peluqueria.centro' });
   return { client, bookingId: res.body.booking.id as string, startsAt: `${day}T${hour}:00-03:00` };
 }
 
 /** Pide la URL, «sube» los bytes al almacenamiento en memoria y confirma. */
-async function sendReceipt(
-  agent: ReturnType<typeof request.agent>,
-  bookingId: string,
-  bytes: Buffer,
-  contentType = 'image/png',
-) {
+async function sendReceipt(agent: Link, bytes: Buffer, contentType = 'image/png') {
   const upload = await agent
-    .post(`/api/v1/me/bookings/${bookingId}/receipt/upload-url`)
+    .post('/api/v1/public/booking/receipt/upload-url')
     .send({ contentType, sizeBytes: bytes.length });
   if (upload.status !== 201) return upload;
   const key = new URL(upload.body.uploadUrl as string).pathname.replace('/upload/', '');
   storage.objects.set(key, bytes);
-  return agent
-    .post(`/api/v1/me/bookings/${bookingId}/receipt`)
-    .send({ fileId: upload.body.fileId });
+  return agent.post('/api/v1/public/booking/receipt').send({ fileId: upload.body.fileId });
 }
 
 const png = () =>
@@ -184,11 +201,13 @@ describe('cobro con comprobante', () => {
     const business = await chargingBusiness();
     const { client, bookingId } = await pendingBooking(business, '10:00');
 
-    expect((await sendReceipt(client.agent, bookingId, await png())).status).toBe(204);
-    const mine = await client.agent.get(`/api/v1/me/bookings/${bookingId}`).expect(200);
+    expect((await sendReceipt(await link(client), await png())).status).toBe(204);
+    const mine = await (await link(client)).get(`/api/v1/public/booking`).expect(200);
     expect(mine.body.receipt).toEqual({ status: 'PENDING_REVIEW', rejectReason: null });
-    const again = await client.agent
-      .post(`/api/v1/me/bookings/${bookingId}/receipt/upload-url`)
+    const again = await (
+      await link(client)
+    )
+      .post(`/api/v1/public/booking/receipt/upload-url`)
       .send({ contentType: 'image/png', sizeBytes: 100 })
       .expect(409);
     expect(again.body.error.code).toBe('RECEIPT_ALREADY_SENT');
@@ -207,23 +226,25 @@ describe('cobro con comprobante', () => {
     expect(file.body.url).toContain('disposition=inline');
 
     // El cliente ve su propio comprobante; otro cliente, no.
-    const own = await client.agent
-      .get(`/api/v1/me/bookings/${bookingId}/receipt/file-url`)
+    const own = await (
+      await link(client)
+    )
+      .get(`/api/v1/public/booking/receipt/file-url`)
       .expect(200);
     expect(own.body.url).toContain('disposition=inline');
-    const stranger = await person();
-    await stranger.agent.get(`/api/v1/me/bookings/${bookingId}/receipt/file-url`).expect(404);
+    const stranger = viaLink('token-inventado');
+    await stranger.get(`/api/v1/public/booking/receipt/file-url`).expect(404);
 
     // Otro cliente no puede subir al turno ajeno.
-    await stranger.agent
-      .post(`/api/v1/me/bookings/${bookingId}/receipt/upload-url`)
+    await stranger
+      .post(`/api/v1/public/booking/receipt/upload-url`)
       .send({ contentType: 'image/png', sizeBytes: 100 })
       .expect(404);
 
     await business.owner.agent
       .post(`${business.base}/receipts/${receipt.id as string}/approve`)
       .expect(204);
-    const confirmed = await client.agent.get(`/api/v1/me/bookings/${bookingId}`).expect(200);
+    const confirmed = await (await link(client)).get(`/api/v1/public/booking`).expect(200);
     expect(confirmed.body).toMatchObject({
       status: 'CONFIRMED',
       receipt: { status: 'APPROVED' },
@@ -250,17 +271,19 @@ describe('cobro con comprobante', () => {
 
   it('rechaza archivos que no son imagen ni PDF, y el negocio puede rechazar el comprobante', async () => {
     const business = await chargingBusiness();
-    const { client, bookingId, startsAt } = await pendingBooking(business, '11:00');
+    const { client, startsAt } = await pendingBooking(business, '11:00');
 
-    const fake = await sendReceipt(client.agent, bookingId, Buffer.from('no soy una imagen'));
+    const fake = await sendReceipt(await link(client), Buffer.from('no soy una imagen'));
     expect(fake.status).toBe(422);
-    const tooBig = await client.agent
-      .post(`/api/v1/me/bookings/${bookingId}/receipt/upload-url`)
+    const tooBig = await (
+      await link(client)
+    )
+      .post(`/api/v1/public/booking/receipt/upload-url`)
       .send({ contentType: 'image/png', sizeBytes: 6 * 1024 * 1024 });
     expect(tooBig.status).toBe(422);
 
     const pdf = Buffer.from('%PDF-1.4\n%comprobante\n');
-    expect((await sendReceipt(client.agent, bookingId, pdf, 'application/pdf')).status).toBe(204);
+    expect((await sendReceipt(await link(client), pdf, 'application/pdf')).status).toBe(204);
     const list = await business.owner.agent.get(`${business.base}/receipts`).expect(200);
     const receipt = list.body.data[0];
     expect(receipt.contentType).toBe('application/pdf');
@@ -273,15 +296,15 @@ describe('cobro con comprobante', () => {
       .post(`${business.base}/receipts/${receipt.id as string}/reject`)
       .send({ reason: 'El monto no coincide' })
       .expect(204);
-    const mine = await client.agent.get(`/api/v1/me/bookings/${bookingId}`).expect(200);
+    const mine = await (await link(client)).get(`/api/v1/public/booking`).expect(200);
     expect(mine.body).toMatchObject({
       status: 'CANCELLED',
       cancelledBy: 'BUSINESS',
       receipt: { status: 'REJECTED', rejectReason: 'El monto no coincide' },
     });
     // El horario quedó libre otra vez.
-    const other = await person();
-    await reserve(other.agent, business, startsAt).expect(201);
+    const other = guest();
+    await reserve(other, business, startsAt).expect(201);
     await queue.drain();
     expect(
       mails.sent.some((m) => m.to === client.email && m.text.includes('El monto no coincide')),
@@ -292,21 +315,21 @@ describe('cobro con comprobante', () => {
     const business = await chargingBusiness();
     const late = await pendingBooking(business, '12:00');
     const waiting = await pendingBooking(business, '13:00');
-    expect((await sendReceipt(waiting.client.agent, waiting.bookingId, await png())).status).toBe(
-      204,
-    );
+    expect((await sendReceipt(await link(waiting.client), await png())).status).toBe(204);
 
     // Sin el secreto no corre nada.
     await request(app).post('/api/v1/internal/cron').expect(401);
     await cron();
-    expect((await late.client.agent.get(`/api/v1/me/bookings/${late.bookingId}`)).body.status).toBe(
+    expect((await (await link(late.client)).get(`/api/v1/public/booking`)).body.status).toBe(
       'PENDING_PAYMENT',
     );
 
     offsetMs = 31 * 60_000;
     try {
-      const upload = await late.client.agent
-        .post(`/api/v1/me/bookings/${late.bookingId}/receipt/upload-url`)
+      const upload = await (
+        await link(late.client)
+      )
+        .post(`/api/v1/public/booking/receipt/upload-url`)
         .send({ contentType: 'image/png', sizeBytes: 100 })
         .expect(409);
       expect(upload.body.error.code).toBe('PAYMENT_EXPIRED');
@@ -315,26 +338,22 @@ describe('cobro con comprobante', () => {
     } finally {
       offsetMs = 0;
     }
-    const expired = await late.client.agent
-      .get(`/api/v1/me/bookings/${late.bookingId}`)
-      .expect(200);
+    const expired = await (await link(late.client)).get(`/api/v1/public/booking`).expect(200);
     expect(expired.body.status).toBe('EXPIRED');
-    const kept = await waiting.client.agent
-      .get(`/api/v1/me/bookings/${waiting.bookingId}`)
-      .expect(200);
+    const kept = await (await link(waiting.client)).get(`/api/v1/public/booking`).expect(200);
     expect(kept.body.status).toBe('PENDING_PAYMENT');
     expect(
       mails.sent.some((m) => m.to === late.client.email && m.subject.startsWith('Se venció')),
     ).toBe(true);
     // El horario vencido se liberó.
-    const other = await person();
-    await reserve(other.agent, business, late.startsAt).expect(201);
+    const other = guest();
+    await reserve(other, business, late.startsAt).expect(201);
   });
 
   it('un negocio no ve los comprobantes de otro', async () => {
     const business = await chargingBusiness();
-    const { client, bookingId } = await pendingBooking(business, '14:00');
-    expect((await sendReceipt(client.agent, bookingId, await png())).status).toBe(204);
+    const { client } = await pendingBooking(business, '14:00');
+    expect((await sendReceipt(await link(client), await png())).status).toBe(204);
     const list = await business.owner.agent.get(`${business.base}/receipts`).expect(200);
     const receiptId = list.body.data[0].id as string;
 

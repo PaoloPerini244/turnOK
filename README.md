@@ -33,7 +33,6 @@ En <https://turnok.paoloperini.dev> (la API duerme cuando no se usa: el primer p
 | -------------- | ---------------------- |
 | Administradora | `admin@demo.turnok`    |
 | Empleada       | `empleado@demo.turnok` |
-| Cliente        | `cliente@demo.turnok`  |
 
 Los datos de la demo se reinician cada noche y los mails a `@demo.turnok` no se mandan. Si te registrás con tu mail, los mails llegan de verdad.
 

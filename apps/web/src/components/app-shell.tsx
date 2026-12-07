@@ -1,5 +1,4 @@
 import {
-  CalendarOutlined,
   DashboardOutlined,
   LogoutOutlined,
   MenuOutlined,
@@ -210,7 +209,6 @@ function UserMenu({ compact, guestActions }: { compact: boolean; guestActions: b
   const firstName = user.name.split(' ')[0] ?? user.name;
   const items: MenuItems = [
     { key: '/cuenta', icon: <UserOutlined />, label: 'Mi cuenta' },
-    { key: '/mis-turnos', icon: <CalendarOutlined />, label: 'Mis turnos' },
     ...(platformAdmin ? [platformItem] : []),
     {
       key: 'negocios',
@@ -252,7 +250,7 @@ function UserMenu({ compact, guestActions }: { compact: boolean; guestActions: b
   );
 }
 
-/** Zona de la persona (Mi cuenta, Mis turnos y sus negocios): el shell con su menú lateral. */
+/** Zona de la persona (Mi cuenta y sus negocios): el shell con su menú lateral. */
 export function PersonShell({ children }: { children: ReactNode }) {
   const me = useMe();
   const navigate = useNavigate();
@@ -261,7 +259,6 @@ export function PersonShell({ children }: { children: ReactNode }) {
 
   const items: MenuItems = [
     { key: '/cuenta', icon: <UserOutlined />, label: 'Mi cuenta' },
-    { key: '/mis-turnos', icon: <CalendarOutlined />, label: 'Mis turnos' },
     ...(me.data?.platformAdmin ? [platformItem] : []),
     {
       type: 'group',

@@ -19,6 +19,43 @@ export async function confirmEmail(email: string) {
   }
 }
 
+/** El token del enlace del mail del turno que usan los E2E. */
+export const knownBookingToken = 'token-de-e2e-para-el-turno';
+
+/**
+ * El enlace para gestionar el turno sale en un mail que los E2E no leen: espera a que la cola lo
+ * cree y pisa su hash con el de `knownBookingToken`, como hace la API (`SESSION_SECRET` de
+ * playwright.config.ts). Devuelve la ruta de la página del turno.
+ */
+export async function bookingLink(customerEmail: string) {
+  const client = new pg.Client({ connectionString: process.env.DATABASE_URL });
+  await client.connect();
+  try {
+    for (let attempt = 0; attempt < 50; attempt++) {
+      const { rows } = await client.query<{ id: string }>(
+        `select k.id from bookings k join business_customers c on c.id = k.business_customer_id
+          where c.email = $1 and k.access_token_hash is not null`,
+        [customerEmail],
+      );
+      const bookingId = rows[0]?.id;
+      if (bookingId) {
+        const hash = createHmac('sha256', 's'.repeat(32))
+          .update(knownBookingToken)
+          .digest('base64url');
+        await client.query('update bookings set access_token_hash = $1 where id = $2', [
+          hash,
+          bookingId,
+        ]);
+        return `/turnos/ver?token=${knownBookingToken}`;
+      }
+      await new Promise((resolve) => setTimeout(resolve, 200));
+    }
+    throw new Error(`no se creó el enlace del turno de ${customerEmail}`);
+  } finally {
+    await client.end();
+  }
+}
+
 /** La API de los E2E cifra el segundo factor con esta clave (`MFA_KEY` en playwright.config.ts). */
 export const e2eMfaKey = 'm'.repeat(32);
 export const knownEmailCode = '135790';

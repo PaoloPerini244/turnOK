@@ -1,4 +1,5 @@
 import {
+  ArrowLeftOutlined,
   AuditOutlined,
   CalendarOutlined,
   ClockCircleOutlined,
@@ -98,15 +99,34 @@ export function PanelPage() {
   const { role, resourceId } = business.data;
   const context: PanelContext = { businessId, role, resourceId, isAdmin: role === 'ADMIN' };
   const current = pathname.split('/')[3] ?? '';
-  const items = groups
-    .map((g) => ({
-      type: 'group' as const,
-      label: g.label,
-      children: g.sections
-        .filter((s) => context.isAdmin || !s.adminOnly)
-        .map((s) => ({ key: s.key, label: s.label, icon: s.icon })),
-    }))
-    .filter((g) => g.children.length > 0);
+  // Arriba de todo, la vuelta a la cuenta y los otros negocios: el panel es una parte de la cuenta.
+  const others = me.data.businesses.filter((b) => b.businessId !== businessId);
+  const items = [
+    { key: '/cuenta', icon: <ArrowLeftOutlined />, label: 'Volver a mi cuenta' },
+    ...(others.length > 0
+      ? [
+          {
+            type: 'group' as const,
+            label: 'Otros negocios',
+            children: others.map((b) => ({
+              key: `/panel/${b.businessId}`,
+              icon: <ShopOutlined />,
+              label: b.name,
+            })),
+          },
+        ]
+      : []),
+    { type: 'divider' as const },
+    ...groups
+      .map((g) => ({
+        type: 'group' as const,
+        label: g.label,
+        children: g.sections
+          .filter((s) => context.isAdmin || !s.adminOnly)
+          .map((s) => ({ key: s.key, label: s.label, icon: s.icon })),
+      }))
+      .filter((g) => g.children.length > 0),
+  ];
 
   return (
     <AppShell
@@ -114,7 +134,8 @@ export function PanelPage() {
       nav={{
         items,
         selectedKey: current,
-        onSelect: (key) => void navigate(`/panel/${businessId}${key ? `/${key}` : ''}`),
+        onSelect: (key) =>
+          void navigate(key.startsWith('/') ? key : `/panel/${businessId}${key ? `/${key}` : ''}`),
       }}
     >
       <Outlet context={context} />

@@ -1,5 +1,11 @@
 import { sql, type Kysely, type Transaction } from 'kysely';
-import { demoPassword, demoSlug, demoUsers } from '@turnok/shared';
+import {
+  demoCustomer,
+  demoPassword,
+  demoSlug,
+  demoUsers,
+  legacyDemoCustomerEmail,
+} from '@turnok/shared';
 import { z } from 'zod';
 import { createDatabase } from '../db/database.ts';
 import type { Database } from '../db/schema.ts';
@@ -11,7 +17,7 @@ import { hashPassword } from '../modules/accounts/passwords.ts';
  * prueba con su nombre y contraseña originales. El reinicio nocturno lo corre desde Actions.
  * Los mails a `@demo.turnok` no salen (van al log).
  */
-const [adminUser, staffUser, customerUser] = demoUsers;
+const [adminUser, staffUser] = demoUsers;
 
 /** El negocio está en Buenos Aires (UTC−3 todo el año). */
 const utcOffsetHours = -3;
@@ -98,7 +104,8 @@ export async function seedDemo(db: Kysely<Database>): Promise<void> {
     await deleteDemoBusiness(trx);
     const admin = await upsertUser(trx, adminUser.email, adminUser.name);
     const staff = await upsertUser(trx, staffUser.email, staffUser.name);
-    const customer = await upsertUser(trx, customerUser.email, customerUser.name);
+    // El cliente de la demo ya no tiene cuenta (reserva sin entrar): se borra la de antes.
+    await trx.deleteFrom('users').where('email', '=', legacyDemoCustomerEmail).execute();
 
     const { id: businessId } = await trx
       .insertInto('businesses')
@@ -203,13 +210,8 @@ export async function seedDemo(db: Kysely<Database>): Promise<void> {
     const customers = await trx
       .insertInto('business_customers')
       .values([
-        {
-          business_id: businessId,
-          user_id: customer.id,
-          name: customer.name,
-          email: customer.email,
-        },
-        { business_id: businessId, user_id: null, name: 'María López', phone: '+54 11 5555-0101' },
+        { business_id: businessId, ...demoCustomer },
+        { business_id: businessId, name: 'María López', phone: '+54 11 5555-0101' },
       ])
       .returning('id')
       .execute();
@@ -222,7 +224,6 @@ export async function seedDemo(db: Kysely<Database>): Promise<void> {
       extra: Partial<{
         status: Database['bookings']['status'];
         customerId: string;
-        customerUserId: string | null;
         source: Database['bookings']['source'];
         amountDue: number;
         paymentDueAt: Date | null;
@@ -232,7 +233,6 @@ export async function seedDemo(db: Kysely<Database>): Promise<void> {
       return {
         business_id: businessId,
         business_customer_id: extra.customerId ?? carlos,
-        customer_user_id: extra.customerUserId === undefined ? customer.id : extra.customerUserId,
         service_id: service.id,
         resource_id: resourceId,
         starts_at: startsAt,
@@ -259,7 +259,6 @@ export async function seedDemo(db: Kysely<Database>): Promise<void> {
         }),
         booking(cut, bruno, localTime(1, 11), {
           customerId: maria,
-          customerUserId: null,
           source: 'staff',
         }),
       ])

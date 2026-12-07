@@ -47,13 +47,27 @@ export const availabilitySchema = z.object({
 });
 export type Availability = z.infer<typeof availabilitySchema>;
 
-/** `POST /bookings` (cliente con cuenta, desde la página pública). */
+/** Datos del cliente que reserva sin cuenta: el turno se gestiona desde el enlace del mail. */
+export const bookingCustomerSchema = z.object({
+  name: z.string().trim().min(1, 'Poné tu nombre').max(80),
+  email: z.email('Mail inválido').trim().toLowerCase().max(254),
+  phone: z
+    .string()
+    .trim()
+    .min(6, 'Poné un teléfono')
+    .max(30)
+    .regex(/^[0-9+()\s-]+$/, 'Teléfono inválido'),
+});
+export type BookingCustomer = z.infer<typeof bookingCustomerSchema>;
+
+/** `POST /public/bookings`: reserva desde la página pública, sin cuenta. */
 export const createBookingInputSchema = z.object({
   businessSlug: slugSchema,
   serviceId: z.uuid(),
   resourceId: z.uuid(),
   startsAt: dateTime,
   customAnswers: customAnswersSchema,
+  customer: bookingCustomerSchema,
 });
 export type CreateBookingInput = z.input<typeof createBookingInputSchema>;
 
@@ -191,7 +205,6 @@ export const customerUpdateSchema = z.object({
   notes: z.string().trim().max(2000).nullable(),
 });
 
-const uuidLike = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const invalidCursor = 'El cursor de la página no es válido';
 
 /**
@@ -203,28 +216,8 @@ const customersCursorSchema = z
   .max(200)
   .regex(/^[\w-]+$/, invalidCursor);
 
-/** Cursor de «mis turnos»: `inicio ISO_id`. */
-const myBookingsCursorSchema = z
-  .string()
-  .max(200)
-  .refine((cursor) => {
-    const [at = '', id = '', ...rest] = cursor.split('_');
-    return (
-      rest.length === 0 &&
-      uuidLike.test(id) &&
-      /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(at) &&
-      !Number.isNaN(Date.parse(at))
-    );
-  }, invalidCursor);
-
 export const customersQuerySchema = z.object({
   query: z.string().trim().max(100).optional(),
   cursor: customersCursorSchema.optional(),
-  limit: z.coerce.number().int().min(1).max(50).default(20),
-});
-
-export const myBookingsQuerySchema = z.object({
-  scope: z.enum(['UPCOMING', 'PAST']).default('UPCOMING'),
-  cursor: myBookingsCursorSchema.optional(),
   limit: z.coerce.number().int().min(1).max(50).default(20),
 });
