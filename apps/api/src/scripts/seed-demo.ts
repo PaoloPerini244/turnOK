@@ -116,7 +116,8 @@ export async function seedDemo(db: Kysely<Database>): Promise<void> {
           'Negocio de prueba de turnOK. Sacá un turno: los datos se reinician cada noche.',
         address: 'Av. Corrientes 1234, CABA',
         phone: '+54 11 5555-0000',
-        booking_info_text: 'Llegá 5 minutos antes. Si no podés venir, cancelá desde «Mis turnos».',
+        booking_info_text:
+          'Llegá 5 minutos antes. Si no podés venir, cancelá desde el enlace del mail.',
       })
       .returning('id')
       .executeTakeFirstOrThrow();
