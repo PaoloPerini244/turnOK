@@ -5,9 +5,8 @@ import {
   receiptUploadInputSchema,
   rejectReceiptInputSchema,
 } from '@turnok/shared';
-import { Router, type RequestHandler } from 'express';
+import { Router, type Request, type RequestHandler } from 'express';
 import { idParam } from '../../http/params.ts';
-import { authOf } from '../accounts/routes.ts';
 import { memberOf } from '../businesses/policies.ts';
 import type { PaymentsService } from './service.ts';
 
@@ -16,27 +15,29 @@ const noStore: RequestHandler = (_req, res, next) => {
   next();
 };
 
-/** El cliente sube el comprobante de su turno (`/me/bookings/:id/receipt`). */
+/**
+ * El cliente sube el comprobante desde el enlace del mail (`/public/booking/receipt`), sin cuenta:
+ * el turno sale del token, que va en una cabecera.
+ */
 export function receiptRoutes({
   payments,
-  requireAuth,
+  bookingIdByToken,
 }: {
   payments: PaymentsService;
-  requireAuth: RequestHandler;
+  bookingIdByToken: (req: Request) => Promise<string>;
 }): Router {
   const router = Router();
-  router.post('/me/bookings/:id/receipt/upload-url', noStore, requireAuth, async (req, res) => {
+  router.use('/public/booking/receipt', noStore);
+  router.post('/public/booking/receipt/upload-url', async (req, res) => {
     const input = receiptUploadInputSchema.parse(req.body);
-    res
-      .status(201)
-      .json(await payments.createReceiptUpload(authOf(res).user.id, idParam(req, 'id'), input));
+    res.status(201).json(await payments.createReceiptUpload(await bookingIdByToken(req), input));
   });
-  router.get('/me/bookings/:id/receipt/file-url', noStore, requireAuth, async (req, res) => {
-    res.json(await payments.ownReceiptUrl(authOf(res).user.id, idParam(req, 'id')));
+  router.get('/public/booking/receipt/file-url', async (req, res) => {
+    res.json(await payments.ownReceiptUrl(await bookingIdByToken(req)));
   });
-  router.post('/me/bookings/:id/receipt', noStore, requireAuth, async (req, res) => {
+  router.post('/public/booking/receipt', async (req, res) => {
     const input = confirmReceiptInputSchema.parse(req.body);
-    await payments.confirmReceipt(authOf(res).user.id, idParam(req, 'id'), input);
+    await payments.confirmReceipt(await bookingIdByToken(req), input);
     res.status(204).end();
   });
   return router;

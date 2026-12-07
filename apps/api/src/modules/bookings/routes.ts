@@ -6,7 +6,6 @@ import {
   createBookingInputSchema,
   customersQuerySchema,
   customerUpdateSchema,
-  myBookingsQuerySchema,
   reassignInputSchema,
   rescheduleInputSchema,
   slugSchema,
@@ -16,7 +15,6 @@ import { Router, type Request, type RequestHandler, type Response } from 'expres
 import { AppError } from '../../http/errors.ts';
 import { idParam } from '../../http/params.ts';
 import { byIp, rateLimit } from '../../http/rate-limit.ts';
-import { authOf } from '../accounts/routes.ts';
 import { memberOf } from '../businesses/policies.ts';
 import type { BookingsService } from './service.ts';
 
@@ -25,8 +23,8 @@ const noStore: RequestHandler = (_req, res, next) => {
   next();
 };
 
-/** Token del comprobante: va en una cabecera, nunca en la URL (que queda en los logs). */
-const bookingToken = (req: Request) => (req.get('X-Booking-Token') ?? '').slice(0, 100);
+/** Token del enlace del mail: va en una cabecera, nunca en la URL (que queda en los logs). */
+export const bookingToken = (req: Request) => (req.get('X-Booking-Token') ?? '').slice(0, 100);
 
 function sendIcs(res: Response, ics: string) {
   res.set('Content-Type', 'text/calendar; charset=utf-8');
@@ -34,14 +32,15 @@ function sendIcs(res: Response, ics: string) {
   res.send(ics);
 }
 
-/** Página pública, enlace del mail y lo del cliente (`/bookings`, `/me/bookings`). */
-export function bookingRoutes({
-  bookings,
-  requireAuth,
-}: {
-  bookings: BookingsService;
-  requireAuth: RequestHandler;
-}): Router {
+/** Clave del límite por mail: el del cliente que reserva, en minúsculas. */
+const byCustomerEmail = (req: Request): string | undefined => {
+  const email: unknown = (req.body as { customer?: { email?: unknown } } | undefined)?.customer
+    ?.email;
+  return typeof email === 'string' ? email.trim().toLowerCase() : undefined;
+};
+
+/** Página pública y enlace del mail (clientes sin cuenta). */
+export function bookingRoutes({ bookings }: { bookings: BookingsService }): Router {
   const router = Router();
 
   router.get(
@@ -68,40 +67,25 @@ export function bookingRoutes({
     sendIcs(res, await bookings.icsByToken(bookingToken(req)));
   });
 
-  router.use(['/bookings', '/me/bookings'], noStore, requireAuth);
-
+  /**
+   * Reserva sin cuenta. Contra el abuso: pocas por IP y por mail, el tope de turnos activos por
+   * cliente del negocio (D18) y la gestión solo desde el enlace que llega al mail.
+   */
   router.post(
-    '/bookings',
-    rateLimit('booking-user', { limit: 10, windowMs: 60_000 }, (_req, res) => authOf(res).user.id),
+    '/public/bookings',
+    noStore,
+    rateLimit('booking-ip', { limit: 5, windowMs: 10 * 60_000 }, byIp),
+    rateLimit('booking-email', { limit: 5, windowMs: 60 * 60_000 }, byCustomerEmail),
     async (req, res) => {
       const key = req.get('Idempotency-Key');
       if (!key || key.length > 100) {
         throw new AppError(400, 'BAD_REQUEST', 'Falta la cabecera Idempotency-Key');
       }
       const input = createBookingInputSchema.parse(req.body);
-      const { replayed, ...created } = await bookings.create(authOf(res).user.id, input, key);
+      const { replayed, ...created } = await bookings.create(input, key);
       res.status(replayed ? 200 : 201).json(created);
     },
   );
-
-  router.get('/me/bookings', async (req, res) => {
-    const query = myBookingsQuerySchema.parse(req.query);
-    res.json(await bookings.listMine(authOf(res).user.id, query));
-  });
-  router.get('/me/bookings/:id', async (req, res) => {
-    res.json(await bookings.getMine(authOf(res).user.id, idParam(req, 'id')));
-  });
-  router.get('/me/bookings/:id/calendar.ics', async (req, res) => {
-    sendIcs(res, await bookings.icsMine(authOf(res).user.id, idParam(req, 'id')));
-  });
-  router.post('/me/bookings/:id/cancel', async (req, res) => {
-    const { reason } = cancelInputSchema.parse(req.body ?? {});
-    res.json(await bookings.cancelMine(authOf(res).user.id, idParam(req, 'id'), reason));
-  });
-  router.post('/me/bookings/:id/reschedule', async (req, res) => {
-    const input = rescheduleInputSchema.parse(req.body);
-    res.json(await bookings.rescheduleMine(authOf(res).user.id, idParam(req, 'id'), input));
-  });
 
   return router;
 }

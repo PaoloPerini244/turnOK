@@ -9,7 +9,7 @@ import type {
   availabilityQuerySchema,
   createBookingInputSchema,
   customersQuerySchema,
-  myBookingsQuerySchema,
+  BookingCustomer,
   RescheduleInput,
   staffBookingInputSchema,
 } from '@turnok/shared';
@@ -318,49 +318,32 @@ export function createBookingsService({
     return clean;
   }
 
-  /** Ficha del cliente en el negocio: la suya, la que tenía su mail (D18) o una nueva. */
-  async function customerFor(trx: Kysely<Database>, businessId: string, userId: string) {
-    const user = await trx
-      .selectFrom('users')
-      .select(['name', 'email', 'phone', 'email_verified_at'])
-      .where('id', '=', userId)
-      .executeTakeFirstOrThrow();
+  /**
+   * Ficha del cliente en el negocio por su mail (D18): la que ya tenía o una nueva. Completa el
+   * teléfono si faltaba; el nombre lo deja como lo cargó el negocio.
+   */
+  async function customerFor(trx: Kysely<Database>, businessId: string, customer: BookingCustomer) {
     const existing = await trx
       .selectFrom('business_customers')
-      .select(['id', 'blocked_at'])
+      .select(['id', 'blocked_at', 'phone'])
       .where('business_id', '=', businessId)
-      .where('user_id', '=', userId)
+      .where('email', '=', customer.email)
+      .orderBy('created_at')
+      .limit(1)
       .executeTakeFirst();
-    if (existing) return existing;
-    if (user.email_verified_at) {
-      const linked = await trx
-        .updateTable('business_customers')
-        .set({ user_id: userId, updated_at: now() })
-        .where(
-          'id',
-          '=',
-          trx
-            .selectFrom('business_customers')
-            .select('id')
-            .where('business_id', '=', businessId)
-            .where('email', '=', user.email)
-            .where('user_id', 'is', null)
-            .limit(1),
-        )
-        .returning(['id', 'blocked_at'])
-        .executeTakeFirst();
-      if (linked) return linked;
+    if (existing) {
+      if (!existing.phone) {
+        await trx
+          .updateTable('business_customers')
+          .set({ phone: customer.phone, updated_at: now() })
+          .where('id', '=', existing.id)
+          .execute();
+      }
+      return existing;
     }
     return trx
       .insertInto('business_customers')
-      .values({
-        business_id: businessId,
-        user_id: userId,
-        name: user.name,
-        email: user.email,
-        phone: user.phone,
-      })
-      .onConflict((oc) => oc.columns(['business_id', 'user_id']).doUpdateSet({ updated_at: now() }))
+      .values({ business_id: businessId, ...customer })
       .returning(['id', 'blocked_at'])
       .executeTakeFirstOrThrow();
   }
@@ -442,13 +425,6 @@ export function createBookingsService({
     }
   }
 
-  /** Turnos que puede tocar el cliente: los suyos (con la conexión normal, filtrando por usuario). */
-  async function ownBooking(trx: Kysely<Database>, userId: string, id: string) {
-    const row = await loadBooking(trx, { id });
-    if (!row || row.customer_user_id !== userId) throw notFound();
-    return row;
-  }
-
   async function cancelAsCustomer(trx: Kysely<Database>, row: BookingRow, reason: string | null) {
     const late = now().getTime() > row.starts_at.getTime() - row.cancel_min_hours * HOUR;
     await transition(trx, row, 'cancel', {
@@ -458,16 +434,6 @@ export function createBookingsService({
     });
     await trackEvent(trx, row.business_id, 'booking_cancelled', { by: 'customer', late });
     await notify(trx, row.id, 'cancelled');
-  }
-
-  function assertCanReschedule(row: BookingRow) {
-    if (now().getTime() > row.starts_at.getTime() - row.cancel_min_hours * HOUR) {
-      throw new AppError(
-        409,
-        'CANCEL_TOO_LATE',
-        `Solo se puede reprogramar hasta ${row.cancel_min_hours} h antes del turno`,
-      );
-    }
   }
 
   function icsOf(row: BookingRow) {
@@ -506,12 +472,12 @@ export function createBookingsService({
     // ── Cliente ─────────────────────────────────────────────────────
 
     /**
-     * Reserva online. Idempotente por `(cliente, Idempotency-Key)`: el mismo pedido devuelve el
-     * mismo turno; otro pedido con la misma clave responde 422. Dos clientes que reservan el
-     * mismo horario a la vez: la base rechaza el segundo y se ofrecen los más cercanos.
+     * Reserva online, sin cuenta: el turno se gestiona desde el enlace que llega por mail.
+     * Idempotente por `(negocio, Idempotency-Key)`: el mismo pedido devuelve el mismo turno; otro
+     * pedido con la misma clave responde 422. Dos clientes que reservan el mismo horario a la
+     * vez: la base rechaza el segundo y se ofrecen los más cercanos.
      */
     async create(
-      userId: string,
       input: z.output<typeof createBookingInputSchema>,
       idempotencyKey: string,
     ): Promise<CreatedBooking & { replayed: boolean }> {
@@ -531,12 +497,12 @@ export function createBookingsService({
 
       const replay = async () => {
         const previous = await bookingDetails(db)
-          .where('b.customer_user_id', '=', userId)
+          .where('b.business_id', '=', business.id)
           .where(sql<boolean>`b.idempotency_key = ${idempotencyKey}`)
           .executeTakeFirst();
         if (!previous) return null;
         const same =
-          previous.business_id === business.id &&
+          previous.customer_email === input.customer.email &&
           previous.service_id === service.id &&
           previous.resource_id === input.resourceId &&
           previous.starts_at.getTime() === startsAt;
@@ -559,12 +525,12 @@ export function createBookingsService({
             checkWindow: true,
           });
           const answers = await checkAnswers(trx, business.id, input.customAnswers);
-          const customer = await customerFor(trx, business.id, userId);
+          const customer = await customerFor(trx, business.id, input.customer);
           if (customer.blocked_at) {
             throw new AppError(
               403,
               'CUSTOMER_BLOCKED',
-              'Este negocio no acepta reservas online de tu cuenta. Comunicate con el negocio.',
+              'Este negocio no acepta reservas online con ese mail. Comunicate con el negocio.',
             );
           }
           const { count } = await trx
@@ -590,7 +556,6 @@ export function createBookingsService({
             .values({
               business_id: business.id,
               business_customer_id: customer.id,
-              customer_user_id: userId,
               service_id: service.id,
               resource_id: input.resourceId,
               starts_at: new Date(startsAt),
@@ -634,66 +599,18 @@ export function createBookingsService({
       };
     },
 
-    async listMine(
-      userId: string,
-      { scope, cursor, limit }: z.output<typeof myBookingsQuerySchema>,
-    ): Promise<{ data: Booking[]; nextCursor: string | null }> {
-      const upcoming = scope === 'UPCOMING';
-      const [cursorAt, cursorId] = cursor ? cursor.split('_') : [];
-      const rows = await bookingDetails(db)
-        .where('b.customer_user_id', '=', userId)
-        .where('b.ends_at', upcoming ? '>' : '<=', now())
-        .$if(upcoming, (qb) => qb.where('b.status', 'in', activeStatuses))
-        .$if(cursorAt !== undefined && cursorId !== undefined, (qb) =>
-          qb.where((eb) =>
-            eb(
-              eb.refTuple('b.starts_at', 'b.id'),
-              upcoming ? '>' : '<',
-              eb.tuple(new Date(cursorAt ?? 0), cursorId ?? ''),
-            ),
-          ),
-        )
-        .orderBy('b.starts_at', upcoming ? 'asc' : 'desc')
-        .orderBy('b.id', upcoming ? 'asc' : 'desc')
-        .limit(limit + 1)
-        .execute();
-      const page = rows.slice(0, limit);
-      const last = page.at(-1);
-      return {
-        data: page.map(toBooking),
-        nextCursor:
-          rows.length > limit && last ? `${last.starts_at.toISOString()}_${last.id}` : null,
-      };
-    },
-
-    async getMine(userId: string, id: string): Promise<Booking> {
-      return toBooking(await ownBooking(db, userId, id));
-    },
-
-    async cancelMine(userId: string, id: string, reason: string | null): Promise<Booking> {
-      await db.transaction().execute(async (trx) => {
-        await cancelAsCustomer(trx, await ownBooking(trx, userId, id), reason);
-      });
-      void queue.drain();
-      return this.getMine(userId, id);
-    },
-
-    async rescheduleMine(userId: string, id: string, input: RescheduleInput): Promise<Booking> {
-      await db.transaction().execute(async (trx) => {
-        const row = await ownBooking(trx, userId, id);
-        assertCanReschedule(row);
-        await reschedule(trx, row, input, { checkWindow: true });
-        await notify(trx, row.id, 'rescheduled');
-      });
-      void queue.drain();
-      return this.getMine(userId, id);
-    },
-
-    async icsMine(userId: string, id: string): Promise<string> {
-      return icsOf(await ownBooking(db, userId, id));
-    },
-
     // ── Enlace del mail (clientes sin cuenta) ───────────────────────
+
+    /** Turno del enlace del mail, para subir el comprobante. */
+    async idByToken(token: string): Promise<string> {
+      const row = await db
+        .selectFrom('bookings')
+        .select('id')
+        .where('access_token_hash', '=', hash(token))
+        .executeTakeFirst();
+      if (!row) throw notFound();
+      return row.id;
+    },
 
     async getByToken(token: string): Promise<Booking> {
       const row = await loadBooking(db, { tokenHash: hash(token) });

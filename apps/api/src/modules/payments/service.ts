@@ -96,15 +96,15 @@ export function createPaymentsService({
       .execute();
   }
 
-  /** Turno del cliente que todavía espera el comprobante (bloqueado para esta transacción). */
-  async function payableBooking(trx: Kysely<Database>, userId: string, bookingId: string) {
+  /** Turno que todavía espera el comprobante (bloqueado para esta transacción). */
+  async function payableBooking(trx: Kysely<Database>, bookingId: string) {
     const booking = await trx
       .selectFrom('bookings')
-      .select(['id', 'business_id', 'status', 'payment_due_at', 'customer_user_id'])
+      .select(['id', 'business_id', 'status', 'payment_due_at'])
       .where('id', '=', bookingId)
       .forUpdate()
       .executeTakeFirst();
-    if (!booking || booking.customer_user_id !== userId) throw notFound();
+    if (!booking) throw notFound();
     if (booking.status !== 'pending_payment') {
       throw new AppError(409, 'INVALID_TRANSITION', 'Ese turno no espera un comprobante');
     }
@@ -124,22 +124,22 @@ export function createPaymentsService({
   }
 
   return {
-    // Cliente (conexión normal, filtrando por `customer_user_id`, D36).
+    // Cliente sin cuenta: la ruta ya resolvió el turno por el token del enlace del mail.
 
     async createReceiptUpload(
-      userId: string,
       bookingId: string,
       input: z.output<typeof receiptUploadInputSchema>,
     ): Promise<ReceiptUpload> {
       const files = requireStorage();
-      const key = `uploads/${randomUUID()}`;
+      // La clave lleva el turno: al confirmar se comprueba que el archivo es de este turno.
+      const key = `uploads/${bookingId}/${randomUUID()}`;
       const file = await db.transaction().execute(async (trx) => {
-        const booking = await payableBooking(trx, userId, bookingId);
+        const booking = await payableBooking(trx, bookingId);
         return trx
           .insertInto('files')
           .values({
             business_id: booking.business_id,
-            uploaded_by: userId,
+            uploaded_by: null,
             kind: 'receipt',
             storage_key: key,
             content_type: input.contentType,
@@ -162,7 +162,6 @@ export function createPaymentsService({
      * sin metadatos y deja el comprobante en revisión. Lo que no pasa se borra.
      */
     async confirmReceipt(
-      userId: string,
       bookingId: string,
       { fileId }: z.output<typeof confirmReceiptInputSchema>,
     ): Promise<void> {
@@ -175,7 +174,7 @@ export function createPaymentsService({
         .where('b.id', '=', bookingId)
         .where('f.kind', '=', 'receipt')
         .where('f.status', '=', 'pending')
-        .where('f.uploaded_by', '=', userId)
+        .where('f.storage_key', 'like', `uploads/${bookingId}/%`)
         .executeTakeFirst();
       if (!file) throw notFound();
 
@@ -210,7 +209,7 @@ export function createPaymentsService({
 
       try {
         await db.transaction().execute(async (trx) => {
-          const booking = await payableBooking(trx, userId, bookingId);
+          const booking = await payableBooking(trx, bookingId);
           await trx
             .updateTable('files')
             .set({
@@ -327,7 +326,7 @@ export function createPaymentsService({
     },
 
     /** El cliente ve el comprobante que subió para su turno (URL firmada de 5 minutos). */
-    async ownReceiptUrl(userId: string, bookingId: string): Promise<{ url: string }> {
+    async ownReceiptUrl(bookingId: string): Promise<{ url: string }> {
       const files = requireStorage();
       const file = await db
         .selectFrom('payment_receipts as pr')
@@ -335,7 +334,6 @@ export function createPaymentsService({
         .innerJoin('files as f', 'f.id', 'pr.file_id')
         .select(['f.storage_key', 'f.content_type'])
         .where('b.id', '=', bookingId)
-        .where('b.customer_user_id', '=', userId)
         .where('f.status', '=', 'ready')
         .orderBy('pr.created_at', 'desc')
         .executeTakeFirst();
