@@ -1,3 +1,4 @@
+import type { Me } from '@turnok/shared';
 import type { FormRule } from 'antd';
 import type { z } from 'zod';
 
@@ -14,8 +15,19 @@ export function zodRule(schema: z.ZodType): FormRule {
 }
 
 /** Solo rutas internas (evita redirigir a otro sitio con `?next=`). */
-export function safeNext(next: string | null) {
-  return next?.startsWith('/') && !next.startsWith('//') ? next : '/cuenta';
+export function safeNext(next: string | null, fallback = '/cuenta') {
+  return next?.startsWith('/') && !next.startsWith('//') ? next : fallback;
+}
+
+/** Adónde ir al entrar: con un solo negocio, directo a su panel; si no, a la cuenta. */
+export function homePath(me: Pick<Me, 'businesses'> | null | undefined) {
+  const [only, ...rest] = me?.businesses ?? [];
+  return only && rest.length === 0 ? `/panel/${only.businessId}` : '/cuenta';
+}
+
+/** Enlace público completo del negocio, el que se pega en Instagram o donde sea. */
+export function publicUrl(slug: string, origin = window.location.origin) {
+  return `${origin}/${slug}`;
 }
 
 /** `paolo@gmail.com` → `pa•••@gmail.com`: alcanza para reconocerlo sin mostrarlo entero. */

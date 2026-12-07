@@ -35,7 +35,7 @@ for (const viewport of viewports) {
 
     await page.goto('/entrar');
     await login(page, business.owner.email);
-    await expect(page).toHaveURL(/\/cuenta$/);
+    await expect(page).toHaveURL(/\/panel\/[^/]+$/); // con un solo negocio, directo a su panel
     await expectFits(page);
     for (const section of ['', '/agenda', '/servicios', '/recursos', '/equipo']) {
       await page.goto(`/panel/${business.businessId}${section}`);

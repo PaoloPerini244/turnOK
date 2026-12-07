@@ -1,33 +1,14 @@
-import { CalendarOutlined, FileDoneOutlined, ShopOutlined } from '@ant-design/icons';
 import { useQuery } from '@tanstack/react-query';
-import { Button, Card, Col, Flex, Row, Typography, theme } from 'antd';
+import { Button, Flex, Typography } from 'antd';
 import { useNavigate } from 'react-router';
 import { useMe } from '../api/accounts.ts';
 import { fetchHealthReady } from '../api/health.ts';
 import { AppShell } from '../components/app-shell.tsx';
-
-const features = [
-  {
-    icon: <ShopOutlined />,
-    title: 'Tu página de reservas',
-    text: 'Cada negocio tiene su enlace, con servicios, horarios y quién atiende.',
-  },
-  {
-    icon: <CalendarOutlined />,
-    title: 'Agenda sin superposiciones',
-    text: 'Los turnos se reservan por horario libre y llegan con recordatorio por mail.',
-  },
-  {
-    icon: <FileDoneOutlined />,
-    title: 'Cobro con comprobante',
-    text: 'El cliente sube la transferencia y el negocio la aprueba desde el panel.',
-  },
-];
+import { homePath } from '../forms.ts';
 
 export function HomePage() {
   const me = useMe();
   const navigate = useNavigate();
-  const { token } = theme.useToken();
   // Sin mostrar nada: despierta la API (Render duerme sin uso) mientras se lee la portada.
   useQuery({ queryKey: ['health', 'ready'], queryFn: fetchHealthReady, retry: 1 });
 
@@ -44,8 +25,8 @@ export function HomePage() {
           </Typography.Paragraph>
           <Flex gap="small" wrap justify="center">
             {me.data ? (
-              <Button type="primary" onClick={() => void navigate('/cuenta')}>
-                Mi cuenta
+              <Button type="primary" onClick={() => void navigate(homePath(me.data))}>
+                {homePath(me.data) === '/cuenta' ? 'Mi cuenta' : 'Ir a mi negocio'}
               </Button>
             ) : (
               <>
@@ -57,21 +38,6 @@ export function HomePage() {
             )}
           </Flex>
         </Flex>
-        <Row gutter={[16, 16]}>
-          {features.map((f) => (
-            <Col key={f.title} xs={24} md={8}>
-              <Card style={{ height: '100%' }}>
-                <Flex vertical gap="small">
-                  <span style={{ color: token.colorPrimary, fontSize: 24 }}>{f.icon}</span>
-                  <Typography.Title level={4} style={{ margin: 0 }}>
-                    {f.title}
-                  </Typography.Title>
-                  <Typography.Text type="secondary">{f.text}</Typography.Text>
-                </Flex>
-              </Card>
-            </Col>
-          ))}
-        </Row>
       </Flex>
     </AppShell>
   );

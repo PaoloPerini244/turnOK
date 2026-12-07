@@ -41,7 +41,7 @@ test('pantallas con sesión', async ({ page, request }) => {
   const business = await bookableBusiness(request);
   await page.goto('/entrar');
   await login(page, business.owner.email);
-  await expect(page).toHaveURL(/\/cuenta$/);
+  await expect(page).toHaveURL(/\/panel\/[^/]+$/); // con un solo negocio, directo a su panel
   await expectAccessible(page);
   for (const section of ['agenda', 'clientes', 'servicios', 'reglas', 'equipo', 'auditoria']) {
     await page.goto(`/panel/${business.businessId}/${section}`);

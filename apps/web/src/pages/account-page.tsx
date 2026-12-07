@@ -20,12 +20,13 @@ import {
   Spin,
   Typography,
 } from 'antd';
-import { Link, Navigate } from 'react-router';
+import { ShopOutlined } from '@ant-design/icons';
+import { Link, Navigate, useNavigate } from 'react-router';
 import { useDeleteAccount, useMe, useResendVerification, useUpdateMe } from '../api/accounts.ts';
 import { ApiError, showFieldErrors } from '../api/client.ts';
 import { PersonShell } from '../components/app-shell.tsx';
 import { MfaCard } from '../components/mfa-card.tsx';
-import { zodRule } from '../forms.ts';
+import { publicUrl, zodRule } from '../forms.ts';
 import { useState } from 'react';
 
 export function AccountPage() {
@@ -101,9 +102,7 @@ function Account({ user, businesses }: { user: User; businesses: Membership[] })
                 ) : (
                   <Flex vertical gap="small">
                     {businesses.map((b) => (
-                      <Link key={b.businessId} to={`/panel/${b.businessId}`}>
-                        {b.name} · {b.role === 'ADMIN' ? 'Administrador' : 'Empleado'}
-                      </Link>
+                      <BusinessRow key={b.businessId} business={b} />
                     ))}
                   </Flex>
                 )}
@@ -221,6 +220,35 @@ function PrivacyCard() {
           </Form.Item>
         </Form>
       </Modal>
+    </Card>
+  );
+}
+
+/** Un negocio de la cuenta: cómo entrar a su panel y el enlace para pasarles a los clientes. */
+function BusinessRow({ business }: { business: Membership }) {
+  const navigate = useNavigate();
+  return (
+    <Card size="small">
+      <Flex align="center" justify="space-between" gap="middle" wrap>
+        <Flex vertical gap={2} style={{ minWidth: 0 }}>
+          <Typography.Text strong>
+            {business.name}{' '}
+            <Typography.Text type="secondary">
+              · {business.role === 'ADMIN' ? 'Administrador' : 'Empleado'}
+            </Typography.Text>
+          </Typography.Text>
+          <Typography.Text type="secondary" copyable={{ text: publicUrl(business.slug) }}>
+            {publicUrl(business.slug)}
+          </Typography.Text>
+        </Flex>
+        <Button
+          type="primary"
+          icon={<ShopOutlined />}
+          onClick={() => void navigate(`/panel/${business.businessId}`)}
+        >
+          Abrir el panel
+        </Button>
+      </Flex>
     </Card>
   );
 }

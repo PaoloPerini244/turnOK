@@ -20,7 +20,7 @@ import {
 import { useBusiness, useBusinessActions } from '../../api/businesses.ts';
 import { showFieldErrors } from '../../api/client.ts';
 import { SlugField } from '../../components/slug-field.tsx';
-import { zodRule } from '../../forms.ts';
+import { publicUrl, zodRule } from '../../forms.ts';
 import { usePanel, useNotify } from './panel-context.ts';
 import { timezoneOptions } from './timezones.ts';
 
@@ -73,7 +73,7 @@ export function BusinessSection() {
           )}
           <Typography.Text type="secondary">
             Enlace para tus clientes:{' '}
-            <Typography.Text copyable>{`/${business.slug}`}</Typography.Text>
+            <Typography.Text copyable>{publicUrl(business.slug)}</Typography.Text>
           </Typography.Text>
         </Flex>
       </Card>

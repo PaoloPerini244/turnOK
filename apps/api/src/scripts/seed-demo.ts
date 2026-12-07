@@ -1,5 +1,5 @@
 import { sql, type Kysely, type Transaction } from 'kysely';
-import { demoPassword, demoSlug, demoUsers } from '@turnok/shared';
+import { demoCustomer, demoPassword, demoSlug, demoUsers } from '@turnok/shared';
 import { z } from 'zod';
 import { createDatabase } from '../db/database.ts';
 import type { Database } from '../db/schema.ts';
@@ -11,7 +11,7 @@ import { hashPassword } from '../modules/accounts/passwords.ts';
  * prueba con su nombre y contraseña originales. El reinicio nocturno lo corre desde Actions.
  * Los mails a `@demo.turnok` no salen (van al log).
  */
-const [adminUser, staffUser, customerUser] = demoUsers;
+const [adminUser, staffUser] = demoUsers;
 
 /** El negocio está en Buenos Aires (UTC−3 todo el año). */
 const utcOffsetHours = -3;
@@ -98,7 +98,7 @@ export async function seedDemo(db: Kysely<Database>): Promise<void> {
     await deleteDemoBusiness(trx);
     const admin = await upsertUser(trx, adminUser.email, adminUser.name);
     const staff = await upsertUser(trx, staffUser.email, staffUser.name);
-    const customer = await upsertUser(trx, customerUser.email, customerUser.name);
+    const customer = await upsertUser(trx, demoCustomer.email, demoCustomer.name);
 
     const { id: businessId } = await trx
       .insertInto('businesses')
