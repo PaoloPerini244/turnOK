@@ -1,5 +1,10 @@
-import { ReceiptUpload } from './receipt-upload.tsx';
-import type { CreatedBooking, CustomField, PublicBusiness, Slot } from '@turnok/shared';
+import type {
+  BookingCustomer,
+  CreatedBooking,
+  CustomField,
+  PublicBusiness,
+  Slot,
+} from '@turnok/shared';
 import {
   Alert,
   Avatar,
@@ -22,16 +27,18 @@ import {
 } from 'antd';
 import type { Dayjs } from 'dayjs';
 import { useState } from 'react';
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
-import { useMe } from '../../api/accounts.ts';
+import { Link, useParams, useSearchParams } from 'react-router';
 import { useCreateBooking, usePublicBusiness } from '../../api/bookings.ts';
-import { ApiError, showFieldErrors } from '../../api/client.ts';
+import { ApiError } from '../../api/client.ts';
 import { AppShell } from '../../components/app-shell.tsx';
 import { pesos } from '../panel/panel-context.ts';
 import { timeOf, todayIn, whenLabel } from './format.ts';
 import { SlotPicker } from './slot-picker.tsx';
 
-/** Página pública del negocio (`/:slug`): se ve sin cuenta; al confirmar se pide entrar (D11). */
+/**
+ * Página pública del negocio (`/:slug`): se reserva sin cuenta, con nombre, mail y teléfono; el
+ * turno se gestiona desde el enlace del mail.
+ */
 export function PublicBusinessPage() {
   const { slug = '' } = useParams();
   const page = usePublicBusiness(slug);
@@ -62,7 +69,7 @@ export function PublicBusinessPage() {
 
 function BookingFlow({ slug, data }: { slug: string; data: PublicBusiness }) {
   const { business, services, resources, customFields } = data;
-  // La elección queda en la URL: si hay que entrar o crear la cuenta, se vuelve al mismo punto.
+  // La elección queda en la URL: se puede compartir o recargar sin perderla.
   const [params, setParams] = useSearchParams();
   const serviceId = params.get('servicio') ?? undefined;
   const resourceId = params.get('recurso') ?? undefined;
@@ -222,6 +229,20 @@ function BookingFlow({ slug, data }: { slug: string; data: PublicBusiness }) {
 }
 
 type Answers = Record<string, string | number | Dayjs | undefined>;
+type Values = { customer: BookingCustomer; answers?: Answers };
+
+/** Errores por campo de la API (`customer.email`, `customAnswers.<id>`) a los campos del formulario. */
+function bookingFieldErrors(error: unknown) {
+  if (!(error instanceof ApiError) || !Array.isArray(error.details)) return [];
+  const where: Record<string, string> = { customer: 'customer', customAnswers: 'answers' };
+  return (error.details as { path?: unknown[]; message?: string }[]).flatMap((d) => {
+    const [root, field] = d.path ?? [];
+    const group = typeof root === 'string' ? where[root] : undefined;
+    return group && typeof field === 'string' && d.message
+      ? [{ name: [group, field], errors: [d.message] }]
+      : [];
+  });
+}
 
 function ConfirmCard({
   slug,
@@ -244,19 +265,15 @@ function ConfirmCard({
   onBooked: (created: CreatedBooking) => void;
   onSlotTaken: (alternative: Slot | undefined) => void;
 }) {
-  const me = useMe();
-  const navigate = useNavigate();
-  const [form] = Form.useForm<Answers>();
+  const [form] = Form.useForm<Values>();
   const create = useCreateBooking();
   // Una clave por intento: si se reintenta el mismo pedido, la API devuelve el mismo turno.
   const [idempotencyKey, setIdempotencyKey] = useState(() => crypto.randomUUID());
   const [alternatives, setAlternatives] = useState<Slot[]>([]);
 
-  const here = `${location.pathname}${location.search}`;
-
-  const submit = (values: Answers) => {
+  const submit = ({ customer, answers = {} }: Values) => {
     const customAnswers = Object.fromEntries(
-      Object.entries(values)
+      Object.entries(answers)
         .filter(([, value]) => value !== undefined && value !== '')
         .map(([id, value]) => [
           id,
@@ -265,7 +282,7 @@ function ConfirmCard({
     ) as Record<string, string | number>;
     create.mutate(
       {
-        input: { businessSlug: slug, serviceId, resourceId, startsAt, customAnswers },
+        input: { businessSlug: slug, serviceId, resourceId, startsAt, customAnswers, customer },
         idempotencyKey,
       },
       {
@@ -278,7 +295,7 @@ function ConfirmCard({
             onSlotTaken(undefined);
             return;
           }
-          showFieldErrors(form, error);
+          form.setFields(bookingFieldErrors(error) as Parameters<typeof form.setFields>[0]);
         },
       },
     );
@@ -311,49 +328,60 @@ function ConfirmCard({
             }
           />
         )}
-        {me.data ? (
-          <Form form={form} layout="vertical" onFinish={submit} disabled={create.isPending}>
-            {customFields.map((field) => (
+        <Form form={form} layout="vertical" onFinish={submit} disabled={create.isPending}>
+          <Row gutter={12}>
+            <Col xs={24} md={8}>
               <Form.Item
-                key={field.id}
-                name={field.id}
-                label={field.label}
-                rules={[{ required: field.required, message: `Completá «${field.label}»` }]}
+                name={['customer', 'name']}
+                label="Nombre"
+                rules={[{ required: true, whitespace: true, message: 'Poné tu nombre' }]}
               >
-                <FieldInput field={field} />
+                <Input autoComplete="name" maxLength={80} />
               </Form.Item>
-            ))}
-            {create.isError &&
-              !(create.error instanceof ApiError && create.error.code === 'SLOT_TAKEN') && (
-                <Alert
-                  type="error"
-                  showIcon
-                  title={create.error.message}
-                  style={{ marginBottom: 16 }}
-                />
-              )}
-            <Button type="primary" htmlType="submit" loading={create.isPending} size="large">
-              Reservar a las {timeOf(startsAt)}
-            </Button>
-          </Form>
-        ) : (
-          <Flex vertical gap="small">
-            <Typography.Text>
-              Para reservar necesitás entrar con tu cuenta de turnOK.
-            </Typography.Text>
-            <Flex gap="small" wrap>
-              <Button
-                type="primary"
-                onClick={() => void navigate(`/entrar?next=${encodeURIComponent(here)}`)}
+            </Col>
+            <Col xs={24} md={8}>
+              <Form.Item
+                name={['customer', 'email']}
+                label="Mail"
+                rules={[{ required: true, type: 'email', message: 'Poné un mail válido' }]}
+                extra="Te mandamos el enlace para ver o cancelar el turno."
               >
-                Entrar y reservar
-              </Button>
-              <Button onClick={() => void navigate(`/registro?next=${encodeURIComponent(here)}`)}>
-                Crear cuenta
-              </Button>
-            </Flex>
-          </Flex>
-        )}
+                <Input type="email" autoComplete="email" maxLength={254} />
+              </Form.Item>
+            </Col>
+            <Col xs={24} md={8}>
+              <Form.Item
+                name={['customer', 'phone']}
+                label="Teléfono"
+                rules={[{ required: true, whitespace: true, message: 'Poné un teléfono' }]}
+              >
+                <Input type="tel" autoComplete="tel" maxLength={30} />
+              </Form.Item>
+            </Col>
+          </Row>
+          {customFields.map((field) => (
+            <Form.Item
+              key={field.id}
+              name={['answers', field.id]}
+              label={field.label}
+              rules={[{ required: field.required, message: `Completá «${field.label}»` }]}
+            >
+              <FieldInput field={field} />
+            </Form.Item>
+          ))}
+          {create.isError &&
+            !(create.error instanceof ApiError && create.error.code === 'SLOT_TAKEN') && (
+              <Alert
+                type="error"
+                showIcon
+                title={create.error.message}
+                style={{ marginBottom: 16 }}
+              />
+            )}
+          <Button type="primary" htmlType="submit" loading={create.isPending} size="large">
+            Reservar a las {timeOf(startsAt)}
+          </Button>
+        </Form>
       </Flex>
     </Card>
   );
@@ -382,22 +410,23 @@ function FieldInput({
 function Confirmation({ created }: { created: CreatedBooking }) {
   const { booking, payment } = created;
   const pending = booking.status === 'PENDING_PAYMENT';
-  const navigate = useNavigate();
-  const [sent, setSent] = useState(false);
   return (
     <Result
       status={pending ? 'warning' : 'success'}
       title={pending ? 'Reservaste: falta la seña para confirmar' : '¡Turno confirmado!'}
-      subTitle={`${booking.serviceName} con ${booking.resourceName}, ${whenLabel(booking.startsAt)}. Te mandamos un mail con los detalles.`}
-      extra={[
-        <Button key="mine" type="primary" onClick={() => void navigate('/mis-turnos')}>
-          Ver mis turnos
-        </Button>,
-        <Button key="ics" href={`/api/v1/me/bookings/${booking.id}/calendar.ics`}>
-          Agregar al calendario
-        </Button>,
-      ]}
+      subTitle={`${booking.serviceName} con ${booking.resourceName}, ${whenLabel(booking.startsAt)}.`}
     >
+      <Alert
+        type="info"
+        showIcon
+        title="Revisá tu mail"
+        description={
+          pending
+            ? 'Te mandamos un mail con un enlace para subir el comprobante, ver o cancelar el turno. Si no lo ves, buscalo en Spam.'
+            : 'Te mandamos un mail con un enlace para ver o cancelar el turno y agregarlo al calendario. Si no lo ves, buscalo en Spam.'
+        }
+        style={{ marginBottom: 16, textAlign: 'left' }}
+      />
       {pending && payment && (
         <Descriptions
           column={1}
@@ -417,18 +446,6 @@ function Confirmation({ created }: { created: CreatedBooking }) {
               : []),
           ]}
         />
-      )}
-      {pending && (
-        <div style={{ marginTop: 16 }}>
-          <ReceiptUpload
-            booking={
-              sent
-                ? { ...booking, receipt: { status: 'PENDING_REVIEW', rejectReason: null } }
-                : booking
-            }
-            onSent={() => setSent(true)}
-          />
-        </div>
       )}
     </Result>
   );

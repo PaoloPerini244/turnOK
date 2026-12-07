@@ -40,7 +40,7 @@ test('pantallas en modo noche', async ({ page, request }) => {
     await page.goto(`/panel/${business.businessId}/${section}`);
     await expectAccessible(page);
   }
-  await page.goto('/mis-turnos');
+  await page.goto('/cuenta');
   await expectAccessible(page);
 });
 

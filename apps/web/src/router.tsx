@@ -2,7 +2,6 @@ import { createBrowserRouter } from 'react-router';
 import { AcceptInvitationPage } from './pages/accept-invitation-page.tsx';
 import { AccountPage } from './pages/account-page.tsx';
 import { BookingTokenPage } from './pages/booking/booking-token-page.tsx';
-import { MyBookingsPage } from './pages/booking/my-bookings-page.tsx';
 import { PublicBusinessPage } from './pages/booking/public-business-page.tsx';
 import { ForgotPasswordPage } from './pages/forgot-password-page.tsx';
 import { HomePage } from './pages/home-page.tsx';
@@ -38,7 +37,6 @@ export const router = createBrowserRouter([
   { path: '/cuenta', element: <AccountPage /> },
   { path: '/negocios/nuevo', element: <NewBusinessPage /> },
   { path: '/invitacion', element: <AcceptInvitationPage /> },
-  { path: '/mis-turnos', element: <MyBookingsPage /> },
   { path: '/turnos/ver', element: <BookingTokenPage /> },
   { path: '/privacidad', element: <PrivacyPage /> },
   { path: '/plataforma', element: <PlatformPage /> },

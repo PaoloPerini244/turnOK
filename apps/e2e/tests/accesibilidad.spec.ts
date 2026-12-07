@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
-import { account, bookableBusiness, login } from './helpers.ts';
+import { bookableBusiness, login } from './helpers.ts';
 
 /** Sin problemas graves ni críticos de WCAG 2.1 A y AA (axe-core). */
 async function expectAccessible(page: Page) {
@@ -49,10 +49,6 @@ test('pantallas con sesión', async ({ page, request }) => {
     await expect(page.locator('.ant-spin-spinning')).toHaveCount(0);
     await expectAccessible(page);
   }
-  const client = await account(request);
-  await page.context().clearCookies();
-  await page.goto('/entrar?next=/mis-turnos');
-  await login(page, client.email);
-  await expect(page).toHaveURL(/\/mis-turnos$/);
+  await page.goto('/cuenta');
   await expectAccessible(page);
 });

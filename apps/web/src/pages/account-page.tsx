@@ -72,7 +72,7 @@ function Account({ user, businesses }: { user: User; businesses: Membership[] })
             type="warning"
             showIcon
             title="Confirmá tu mail"
-            description={`Te mandamos un enlace a ${user.email}. Lo necesitás para reservar turnos o crear tu negocio.`}
+            description={`Te mandamos un enlace a ${user.email}. Lo necesitás para crear tu negocio.`}
             action={
               <Button
                 size="small"
