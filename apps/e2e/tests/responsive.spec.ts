@@ -51,7 +51,8 @@ for (const viewport of viewports) {
     await expect(page).toHaveURL(/\/servicios$/);
 
     await page.getByRole('button', { name: /menú de la cuenta/ }).click();
-    await page.getByRole('menuitem', { name: 'Mi cuenta' }).click();
+    // «Mi cuenta» también está en la barra lateral: el del menú desplegable.
+    await page.locator('.ant-dropdown').getByRole('menuitem', { name: 'Mi cuenta' }).click();
     await expect(page).toHaveURL(/\/cuenta$/);
     await expectFits(page);
   });

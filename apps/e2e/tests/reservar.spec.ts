@@ -31,7 +31,7 @@ test('un cliente reserva sin cuenta, el negocio lo ve y el cliente cancela desde
 
   // Desde el enlace del mail, sin cuenta.
   await page.goto(await bookingLink(email));
-  await expect(page.getByText('Peluquería E2E')).toBeVisible();
+  await expect(page.getByText('Peluquería E2E').first()).toBeVisible();
   await page.getByRole('button', { name: 'Cancelar', exact: true }).click();
   await page.getByRole('button', { name: 'Cancelar turno' }).click();
   await expect(page.getByText('Cancelado')).toBeVisible();
