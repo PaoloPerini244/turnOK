@@ -12,7 +12,7 @@ describe('skipDemoMails', () => {
     const memory = createMemoryMailSender();
     const sender = skipDemoMails(memory, pino({ level: 'silent' }));
     const mail = { subject: 'Hola', text: 'hola', html: '<p>hola</p>' };
-    await sender.send({ ...mail, to: 'Cliente@Demo.Turnok' });
+    await sender.send({ ...mail, to: 'Cliente@Demo.Waver' });
     await sender.send({ ...mail, to: 'persona@example.com' });
     expect(memory.sent.map((sent) => sent.to)).toEqual(['persona@example.com']);
   });
@@ -23,7 +23,7 @@ describe('createGmailApiSender', () => {
     clientId: 'cid',
     clientSecret: 'csecret',
     refreshToken: '1//refresh',
-    from: 'turnOK <turnoknk@gmail.com>',
+    from: 'Waver <turnoknk@gmail.com>',
   };
   const mail = {
     to: 'persona@example.com',
@@ -63,7 +63,7 @@ describe('createGmailApiSender', () => {
     const message = Buffer.from(raw, 'base64url').toString('utf8');
     expect(message).toContain('To: persona@example.com');
     expect(message).toContain('Subject:');
-    expect(message).toContain('From: turnOK <turnoknk@gmail.com>');
+    expect(message).toContain('From: Waver <turnoknk@gmail.com>');
   });
 
   it('falla si Gmail no acepta el mail', async () => {
@@ -85,7 +85,7 @@ describe('createResendSender', () => {
     text: 'hola',
     html: '<p>hola</p>',
   };
-  const from = 'turnOK <no-reply@turnok.paoloperini.dev>';
+  const from = 'Waver <no-reply@waver.paoloperini.dev>';
 
   it('manda el mail en JSON con la clave y el Reply-To', async () => {
     const fetchFn = vi.fn<typeof fetch>(() => Promise.resolve(Response.json({ id: 'email-1' })));

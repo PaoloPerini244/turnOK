@@ -1,4 +1,4 @@
-import type { Customer } from '@turnok/shared';
+import type { Customer } from '@waver/shared';
 import { App, Button, Flex, Input, Popconfirm, Table, Tag, Typography } from 'antd';
 import { useState } from 'react';
 import { useCustomerActions, useCustomers } from '../../api/bookings.ts';

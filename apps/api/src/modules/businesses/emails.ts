@@ -18,12 +18,12 @@ export function invitationMail(
 ): Mail {
   const roleText = role === 'admin' ? 'administrador' : 'empleado';
   const lines = [
-    `Te invitaron a sumarte a ${businessName} en turnOK como ${roleText}.`,
+    `Te invitaron a sumarte a ${businessName} en Waver como ${roleText}.`,
     'Entrá con tu cuenta (o creala con este mismo mail) y aceptá la invitación. El enlace vence en 7 días.',
   ];
   return {
     to,
-    subject: `Invitación a ${businessName} en turnOK`,
+    subject: `Invitación a ${businessName} en Waver`,
     text: `${lines.join('\n\n')}\n\n${link}\n`,
     html: `<!doctype html>
 <html lang="es"><body style="font-family:system-ui,sans-serif;max-width:520px;margin:auto;padding:24px">

@@ -1,4 +1,4 @@
-import { timeOffInputSchema, weeklyAvailabilitySchema } from '@turnok/shared';
+import { timeOffInputSchema, weeklyAvailabilitySchema } from '@waver/shared';
 import { Router } from 'express';
 import { z } from 'zod';
 import { idParam } from '../../http/params.ts';

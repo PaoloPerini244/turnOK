@@ -15,7 +15,7 @@ import {
   type Membership,
   type MfaChallenge,
   type MfaStatus,
-} from '@turnok/shared';
+} from '@waver/shared';
 import {
   Router,
   type CookieOptions,
@@ -468,7 +468,7 @@ export function accountRoutes({
 
   router.get('/me/export', requireAuth, async (_req, res) => {
     const data = await privacy.exportData(authOf(res).user.id);
-    res.attachment('turnok-mis-datos.json').json(data);
+    res.attachment('waver-mis-datos.json').json(data);
   });
 
   // Pide la contraseña: mismo límite que el login, contra probar contraseñas con una sesión robada.

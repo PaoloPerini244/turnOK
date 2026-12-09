@@ -1,4 +1,4 @@
-import type { CustomField, CustomFieldInput } from '@turnok/shared';
+import type { CustomField, CustomFieldInput } from '@waver/shared';
 import {
   Button,
   Flex,

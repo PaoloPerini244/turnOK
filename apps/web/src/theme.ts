@@ -2,7 +2,7 @@ import { theme as antdTheme, type ThemeConfig } from 'antd';
 
 export type ThemeMode = 'light' | 'dark';
 
-/** Verde azulado de turnOK: llega a contraste AA como texto sobre blanco y sobre la barra lateral. */
+/** Verde azulado de Waver: llega a contraste AA como texto sobre blanco y sobre la barra lateral. */
 export const BRAND = '#0f766e';
 /**
  * El mismo verde para el modo noche, más claro: el de día no llega a AA sobre `#191919`. Ningún
@@ -12,7 +12,7 @@ export const BRAND = '#0f766e';
 export const BRAND_DARK = '#14b8a6';
 
 /** Dónde se guarda el modo elegido. `public/theme-init.js` usa la misma clave. */
-export const THEME_STORAGE_KEY = 'turnok-theme';
+export const THEME_STORAGE_KEY = 'waver-theme';
 
 /** El modo guardado si es válido; si no, el del sistema. */
 export function resolveThemeMode(stored: string | null, prefersDark: boolean): ThemeMode {
@@ -24,7 +24,7 @@ const FONT =
   "-apple-system, BlinkMacSystemFont, 'Segoe UI Variable', 'Segoe UI', Inter, Roboto, 'Helvetica Neue', Arial, sans-serif";
 
 /**
- * Tema de turnOK con la estética de Doctainer (estilo Notion y Linear): superficies lisas, barra
+ * Tema de Waver con la estética de Doctainer (estilo Notion y Linear): superficies lisas, barra
  * lateral gris, bordes suaves, header claro de 48 px y menú compacto. Los estilos se cambian acá,
  * con tokens, no con CSS. Los colores van por modo (día y noche).
  */

@@ -1,4 +1,4 @@
-import { platformAuditQuerySchema, platformListQuerySchema } from '@turnok/shared';
+import { platformAuditQuerySchema, platformListQuerySchema } from '@waver/shared';
 import { Router, type RequestHandler } from 'express';
 import { AppError } from '../../http/errors.ts';
 import { idParam } from '../../http/params.ts';

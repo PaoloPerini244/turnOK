@@ -29,7 +29,7 @@ for (const viewport of viewports) {
     const business = await bookableBusiness(request);
     for (const path of ['/', '/entrar', `/${business.slug}`]) {
       await page.goto(path);
-      await expect(page.getByRole('link', { name: 'turnOK' })).toBeVisible();
+      await expect(page.getByRole('link', { name: 'Waver' })).toBeVisible();
       await expectFits(page);
     }
 

@@ -5,7 +5,7 @@
 (function () {
   var mode = null;
   try {
-    mode = localStorage.getItem('turnok-theme');
+    mode = localStorage.getItem('waver-theme');
   } catch {
     // Sin almacenamiento: sigue al sistema.
   }

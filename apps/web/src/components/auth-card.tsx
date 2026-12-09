@@ -17,7 +17,7 @@ const points = [
 
 /**
  * Pantallas de cuenta (entrar, registrarse, recuperar): la tarjeta del formulario y, en
- * escritorio, un panel al costado con qué es turnOK.
+ * escritorio, un panel al costado con qué es Waver.
  */
 export function AuthCard({ title, children, footer }: AuthCardProps) {
   const { token } = theme.useToken();

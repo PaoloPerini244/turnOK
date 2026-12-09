@@ -3,7 +3,7 @@ import { sessionCookieName, sessionCookieOptions } from './routes.ts';
 
 describe('cookie de sesión', () => {
   it('en producción (https) usa el prefijo __Host- con Secure y Path=/', () => {
-    const appUrl = 'https://turnok.paoloperini.dev';
+    const appUrl = 'https://waver.paoloperini.dev';
     expect(sessionCookieName(appUrl)).toBe('__Host-sid');
     expect(sessionCookieOptions(appUrl)).toMatchObject({ secure: true, path: '/', httpOnly: true });
     expect(sessionCookieOptions(appUrl)).not.toHaveProperty('domain');

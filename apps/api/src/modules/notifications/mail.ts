@@ -28,7 +28,7 @@ type MailConfig = Pick<
 >;
 
 /** Dominio de los usuarios de la demo pública: sus mails no salen, van al log. */
-export const demoMailDomain = '@demo.turnok';
+export const demoMailDomain = '@demo.waver';
 
 export function createMailSender(config: MailConfig, logger: Logger): MailSender {
   const { MAIL_PROVIDER, SMTP_USER, SMTP_PASS, MAIL_FROM } = config;
@@ -71,7 +71,7 @@ export function createMailSender(config: MailConfig, logger: Logger): MailSender
   );
 }
 
-/** Los mails a direcciones de la demo (`@demo.turnok`) no se mandan: se registran en el log. */
+/** Los mails a direcciones de la demo (`@demo.waver`) no se mandan: se registran en el log. */
 export function skipDemoMails(sender: MailSender, logger: Logger): MailSender {
   const log = createLogMailSender(logger);
   return {

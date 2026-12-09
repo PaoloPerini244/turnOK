@@ -1,7 +1,7 @@
 import { Form, Input, Space, type FormRule } from 'antd';
 import type { ReactNode } from 'react';
 
-/** Campo «Enlace» del negocio, con el dominio (`turnok.paoloperini.dev/`) pegado al input. */
+/** Campo «Enlace» del negocio, con el dominio (`waver.paoloperini.dev/`) pegado al input. */
 export function SlugField({ rule, extra }: { rule: FormRule; extra: ReactNode }) {
   return (
     <Form.Item label="Enlace" htmlFor="slug" extra={extra}>

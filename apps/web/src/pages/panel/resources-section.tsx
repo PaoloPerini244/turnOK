@@ -1,4 +1,4 @@
-import type { AvailabilityRule, Resource } from '@turnok/shared';
+import type { AvailabilityRule, Resource } from '@waver/shared';
 import {
   Button,
   Checkbox,

@@ -1,4 +1,4 @@
-import type { ErrorCode, ErrorResponse } from '@turnok/shared';
+import type { ErrorCode, ErrorResponse } from '@waver/shared';
 import type { ErrorRequestHandler, RequestHandler } from 'express';
 import { ZodError } from 'zod';
 

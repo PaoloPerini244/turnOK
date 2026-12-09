@@ -1,4 +1,4 @@
-import type { Service, ServiceInput } from '@turnok/shared';
+import type { Service, ServiceInput } from '@waver/shared';
 import {
   Button,
   Flex,

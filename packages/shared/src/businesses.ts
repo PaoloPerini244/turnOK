@@ -35,6 +35,8 @@ export const reservedSlugs = [
   'www',
   'mail',
   'turnok',
+  'waver',
+  'waver',
 ] as const;
 
 const text = (max: number) => z.string().trim().max(max, `Hasta ${max} caracteres`);

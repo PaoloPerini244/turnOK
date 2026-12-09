@@ -1,5 +1,5 @@
 import { Line } from '@ant-design/plots';
-import type { PlatformTrendDay } from '@turnok/shared';
+import type { PlatformTrendDay } from '@waver/shared';
 import { useThemeMode } from '../../theme-mode.tsx';
 
 const series = [

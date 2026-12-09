@@ -12,7 +12,7 @@ import type {
   BookingCustomer,
   RescheduleInput,
   staffBookingInputSchema,
-} from '@turnok/shared';
+} from '@waver/shared';
 import { sql, type Kysely } from 'kysely';
 import type { Logger } from 'pino';
 import { z } from 'zod';

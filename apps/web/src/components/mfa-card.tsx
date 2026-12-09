@@ -1,4 +1,4 @@
-import { totpCodeSchema, type MfaDisableInput, type MfaMethod } from '@turnok/shared';
+import { totpCodeSchema, type MfaDisableInput, type MfaMethod } from '@waver/shared';
 import { Alert, Button, Card, Flex, Form, Input, Modal, QRCode, Radio, Typography } from 'antd';
 import { useState } from 'react';
 import {
@@ -66,7 +66,7 @@ function RecoveryCodes({ codes, onDone }: { codes: string[]; onDone: () => void 
     const url = URL.createObjectURL(new Blob([`${text}\n`], { type: 'text/plain' }));
     const link = document.createElement('a');
     link.href = url;
-    link.download = 'turnok-codigos-de-recuperacion.txt';
+    link.download = 'waver-codigos-de-recuperacion.txt';
     link.click();
     URL.revokeObjectURL(url);
   };

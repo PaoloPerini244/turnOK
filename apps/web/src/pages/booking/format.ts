@@ -1,4 +1,4 @@
-import type { Booking, BookingStatus } from '@turnok/shared';
+import type { Booking, BookingStatus } from '@waver/shared';
 
 /**
  * Las fechas de la API vienen con la zona del negocio (`2026-12-07T10:00:00-03:00`):

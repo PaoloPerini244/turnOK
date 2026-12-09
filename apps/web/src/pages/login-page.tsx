@@ -5,7 +5,7 @@ import {
   type LoginInput,
   type Me,
   type MfaMethod,
-} from '@turnok/shared';
+} from '@waver/shared';
 import { Alert, Button, Flex, Form, Input, Typography } from 'antd';
 import { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
@@ -162,7 +162,7 @@ function SecondFactor({
           </>
         ) : (
           <Typography.Paragraph>
-            Abrí tu app autenticadora y escribí el código de 6 dígitos de turnOK.
+            Abrí tu app autenticadora y escribí el código de 6 dígitos de Waver.
           </Typography.Paragraph>
         )}
         <Form.Item

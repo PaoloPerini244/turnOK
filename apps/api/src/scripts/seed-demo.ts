@@ -5,7 +5,7 @@ import {
   demoSlug,
   demoUsers,
   legacyDemoCustomerEmail,
-} from '@turnok/shared';
+} from '@waver/shared';
 import { z } from 'zod';
 import { createDatabase } from '../db/database.ts';
 import type { Database } from '../db/schema.ts';
@@ -15,7 +15,7 @@ import { hashPassword } from '../modules/accounts/passwords.ts';
  * Datos de la demo pública (🚀 Deploy › Demo pública). Se puede correr las veces que haga falta:
  * borra el negocio de la demo con todo lo suyo y lo vuelve a crear, y deja a los tres usuarios de
  * prueba con su nombre y contraseña originales. El reinicio nocturno lo corre desde Actions.
- * Los mails a `@demo.turnok` no salen (van al log).
+ * Los mails a `@demo.waver` no salen (van al log).
  */
 const [adminUser, staffUser] = demoUsers;
 
@@ -34,7 +34,8 @@ function localTime(daysFromToday: number, hour: number, minute = 0): Date {
   return date;
 }
 
-async function upsertUser(trx: Transaction<Database>, email: string, name: string) {
+async function upsertUser(trx: Transaction<Database>, user: (typeof demoUsers)[number]) {
+  const { email, name, legacyEmail } = user;
   const passwordHash = await hashPassword(demoPassword);
   // La contraseña de la demo es pública: el segundo factor no es obligatorio (D53).
   const values = {
@@ -43,13 +44,19 @@ async function upsertUser(trx: Transaction<Database>, email: string, name: strin
     email_verified_at: new Date(),
     mfa_exempt: true,
   };
+  // Las cuentas de cuando la app se llamaba turnOK pasan al mail nuevo.
   const existing = await trx
     .selectFrom('users')
     .select('id')
-    .where('email', '=', email)
+    .where('email', 'in', [email, legacyEmail])
+    .orderBy(sql`email = ${email}`, 'desc')
     .executeTakeFirst();
   if (existing) {
-    await trx.updateTable('users').set(values).where('id', '=', existing.id).execute();
+    await trx
+      .updateTable('users')
+      .set({ ...values, email })
+      .where('id', '=', existing.id)
+      .execute();
     await trx.deleteFrom('sessions').where('user_id', '=', existing.id).execute();
     return { id: existing.id, email, name };
   }
@@ -102,8 +109,8 @@ async function deleteDemoBusiness(trx: Transaction<Database>) {
 export async function seedDemo(db: Kysely<Database>): Promise<void> {
   await db.transaction().execute(async (trx) => {
     await deleteDemoBusiness(trx);
-    const admin = await upsertUser(trx, adminUser.email, adminUser.name);
-    const staff = await upsertUser(trx, staffUser.email, staffUser.name);
+    const admin = await upsertUser(trx, adminUser);
+    const staff = await upsertUser(trx, staffUser);
     // El cliente de la demo ya no tiene cuenta (reserva sin entrar): se borra la de antes.
     await trx.deleteFrom('users').where('email', '=', legacyDemoCustomerEmail).execute();
 
@@ -113,7 +120,7 @@ export async function seedDemo(db: Kysely<Database>): Promise<void> {
         slug: demoSlug,
         name: 'Peluquería Demo',
         description:
-          'Negocio de prueba de turnOK. Sacá un turno: los datos se reinician cada noche.',
+          'Negocio de prueba de Waver. Sacá un turno: los datos se reinician cada noche.',
         address: 'Av. Corrientes 1234, CABA',
         phone: '+54 11 5555-0000',
         booking_info_text:
@@ -130,7 +137,7 @@ export async function seedDemo(db: Kysely<Database>): Promise<void> {
         deposit_value: 30,
         deposit_policy_text: 'La seña se descuenta del total y no se devuelve si no venís.',
         payment_window_minutes: 1440,
-        transfer_alias: 'turnok.demo',
+        transfer_alias: 'waver.demo',
         transfer_holder: 'Peluquería Demo',
       })
       .execute();
@@ -276,7 +283,7 @@ if (import.meta.main) {
   const db = createDatabase(url.data, { max: 1 });
   try {
     await seedDemo(db);
-    console.log(`Demo lista: /${demoSlug} (usuarios @demo.turnok, contraseña ${demoPassword}).`);
+    console.log(`Demo lista: /${demoSlug} (usuarios @demo.waver, contraseña ${demoPassword}).`);
   } finally {
     await db.destroy();
   }

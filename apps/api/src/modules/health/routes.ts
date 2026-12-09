@@ -1,4 +1,4 @@
-import type { HealthLive, HealthReady } from '@turnok/shared';
+import type { HealthLive, HealthReady } from '@waver/shared';
 import { Router } from 'express';
 import { AppError } from '../../http/errors.ts';
 import { byIp, rateLimit } from '../../http/rate-limit.ts';

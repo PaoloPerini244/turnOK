@@ -17,7 +17,7 @@ export function PrivacyPage() {
           <Title level={2}>Política de privacidad</Title>
           <Paragraph type="secondary">Última actualización: 3 de diciembre de 2026.</Paragraph>
           <Paragraph>
-            turnOK es un sistema de turnos online para negocios. Esta política explica qué datos
+            Waver es un sistema de turnos online para negocios. Esta política explica qué datos
             personales guardamos, para qué los usamos y cómo podés ejercer tus derechos según la Ley
             25.326 de Protección de los Datos Personales de la República Argentina.
           </Paragraph>

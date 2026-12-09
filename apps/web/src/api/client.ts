@@ -1,4 +1,4 @@
-import { errorResponseSchema, type ErrorCode } from '@turnok/shared';
+import { errorResponseSchema, type ErrorCode } from '@waver/shared';
 import type { FormInstance } from 'antd';
 import type { z } from 'zod';
 

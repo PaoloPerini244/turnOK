@@ -55,7 +55,7 @@ const envSchema = z
     RESEND_API_KEY: optional,
     /** A dónde van las respuestas a los mails (el remitente es un no-reply del dominio). */
     MAIL_REPLY_TO: optional.pipe(z.email().optional()),
-    MAIL_FROM: z.string().min(1).default('turnOK <no-reply@turnok.local>'),
+    MAIL_FROM: z.string().min(1).default('Waver <no-reply@waver.local>'),
     S3_ENDPOINT: optional.pipe(z.url({ protocol: /^https$/ }).optional()),
     S3_REGION: optional,
     S3_ACCESS_KEY_ID: optional,

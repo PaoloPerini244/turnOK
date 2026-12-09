@@ -10,7 +10,7 @@ import {
   type CreateBookingInput,
   type RescheduleInput,
   type StaffBookingInput,
-} from '@turnok/shared';
+} from '@waver/shared';
 import { z } from 'zod';
 import { apiRequest } from './client.ts';
 

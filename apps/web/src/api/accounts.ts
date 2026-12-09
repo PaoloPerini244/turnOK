@@ -12,7 +12,7 @@ import {
   type RegisterInput,
   type ResetPasswordInput,
   type UpdateMeInput,
-} from '@turnok/shared';
+} from '@waver/shared';
 import { ApiError, apiRequest } from './client.ts';
 
 const meKey = ['me'] as const;

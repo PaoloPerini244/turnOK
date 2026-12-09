@@ -24,20 +24,20 @@ afterEach(() => {
 describe('Worker del front', () => {
   it('lo que no es /api lo sirven los archivos estáticos', async () => {
     const res = await worker.fetch(
-      new Request('https://turnok.paoloperini.dev/peluqueria-demo'),
+      new Request('https://waver.paoloperini.dev/peluqueria-demo'),
       env,
       ctx(),
     );
     expect(await res.text()).toBe('index');
     expect(upstream).not.toHaveBeenCalled();
     // /apiario no es la API.
-    await worker.fetch(new Request('https://turnok.paoloperini.dev/apiario'), env, ctx());
+    await worker.fetch(new Request('https://waver.paoloperini.dev/apiario'), env, ctx());
     expect(upstream).not.toHaveBeenCalled();
   });
 
   it('manda /api a la API con el secreto y la IP real, sin las cabeceras que pueda inventar el cliente', async () => {
     upstream.mockResolvedValue(new Response('{}'));
-    const request = new Request('https://turnok.paoloperini.dev/api/v1/me?x=1', {
+    const request = new Request('https://waver.paoloperini.dev/api/v1/me?x=1', {
       method: 'POST',
       body: '{"a":1}',
       headers: {
@@ -65,7 +65,7 @@ describe('Worker del front', () => {
   it('sin CF-Connecting-IP no manda X-Client-IP', async () => {
     upstream.mockResolvedValue(new Response('{}'));
     await worker.fetch(
-      new Request('https://turnok.paoloperini.dev/api/v1/x', {
+      new Request('https://waver.paoloperini.dev/api/v1/x', {
         headers: { 'X-Client-IP': '1.2.3.4' },
       }),
       env,
@@ -87,7 +87,7 @@ describe('Worker del front', () => {
       upstream.mockResolvedValueOnce(new Response('{}', init));
       const c = ctx();
       await worker.fetch(
-        new Request('https://turnok.paoloperini.dev/api/v1/public/businesses/demo', {
+        new Request('https://waver.paoloperini.dev/api/v1/public/businesses/demo', {
           method,
           body: method === 'POST' ? '' : undefined,
         }),
@@ -102,7 +102,7 @@ describe('Worker del front', () => {
     const hit = new Response('cache');
     cache.match.mockResolvedValue(hit);
     const res = await worker.fetch(
-      new Request('https://turnok.paoloperini.dev/api/v1/public/x'),
+      new Request('https://waver.paoloperini.dev/api/v1/public/x'),
       env,
       ctx(),
     );

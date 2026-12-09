@@ -4,7 +4,7 @@ import {
   type Membership,
   type UpdateMeInput,
   type User,
-} from '@turnok/shared';
+} from '@waver/shared';
 import {
   Alert,
   App,
@@ -184,7 +184,7 @@ function PrivacyCard() {
     <Card title="Privacidad">
       <Flex vertical gap="middle" align="start">
         <Typography.Text>
-          Podés descargar todo lo que turnOK guarda de vos: tu cuenta, tus turnos y tus fichas en
+          Podés descargar todo lo que Waver guarda de vos: tu cuenta, tus turnos y tus fichas en
           cada negocio.
         </Typography.Text>
         <Button href="/api/v1/me/export" download>

@@ -6,8 +6,8 @@ import type {
   ReceiptUpload,
   receiptUploadInputSchema,
   ReceiptStatus,
-} from '@turnok/shared';
-import { RECEIPT_MAX_BYTES } from '@turnok/shared';
+} from '@waver/shared';
+import { RECEIPT_MAX_BYTES } from '@waver/shared';
 import { sql, type Kysely } from 'kysely';
 import type { Logger } from 'pino';
 import type { z } from 'zod';

@@ -107,7 +107,7 @@ describe('registro y verificación de mail', () => {
     expect(res.body).toEqual({});
     await queue.drain();
     const notice = mails.sent.slice(before).find((m) => m.to === email);
-    expect(notice?.subject).toBe('Ya tenés cuenta en turnOK');
+    expect(notice?.subject).toBe('Ya tenés cuenta en Waver');
     // La contraseña de la cuenta sigue siendo la del dueño.
     expect(
       (await request(app).post('/api/v1/auth/login').send({ email, password: 'otra' })).status,

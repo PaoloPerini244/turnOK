@@ -4,7 +4,7 @@ import { createDatabase } from '../../src/db/database.ts';
 import { createMemoryStorage } from '../../src/modules/files/storage.ts';
 import { createMemoryMailSender } from '../../src/modules/notifications/mail.ts';
 import { createJobQueue, type JobQueue } from '../../src/modules/notifications/queue.ts';
-import { demoPassword, demoSlug, demoUsers } from '@turnok/shared';
+import { demoPassword, demoSlug, demoUsers } from '@waver/shared';
 import { seedDemo } from '../../src/scripts/seed-demo.ts';
 import { buildTestApp, logger } from './harness.ts';
 

@@ -9,7 +9,7 @@ import { defineConfig, type Plugin } from 'vite';
 function freshFavicon(): Plugin {
   const svg = readFileSync(new URL('./public/favicon.svg', import.meta.url));
   return {
-    name: 'turnok-fresh-favicon',
+    name: 'waver-fresh-favicon',
     configureServer(server) {
       server.middlewares.use((req, res, next) => {
         if (!req.url?.match(/^\/favicon\.(ico|svg)(\?|$)/)) return next();

@@ -1,4 +1,4 @@
-import type { AuditEntry } from '@turnok/shared';
+import type { AuditEntry } from '@waver/shared';
 import { Button, Flex, Table, Typography } from 'antd';
 import { useState } from 'react';
 import { useAuditLog } from '../../api/payments.ts';

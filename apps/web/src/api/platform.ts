@@ -9,7 +9,7 @@ import {
   platformSecuritySchema,
   platformSummarySchema,
   platformUserRowSchema,
-} from '@turnok/shared';
+} from '@waver/shared';
 import type { z } from 'zod';
 import { apiRequest } from './client.ts';
 

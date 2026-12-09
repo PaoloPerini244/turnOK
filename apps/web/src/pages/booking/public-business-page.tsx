@@ -4,7 +4,7 @@ import type {
   CustomField,
   PublicBusiness,
   Slot,
-} from '@turnok/shared';
+} from '@waver/shared';
 import {
   Alert,
   Avatar,

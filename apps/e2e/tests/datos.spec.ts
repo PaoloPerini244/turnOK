@@ -9,7 +9,7 @@ test('descargar mis datos y borrar la cuenta', async ({ page, request }) => {
 
   const download = page.waitForEvent('download');
   await page.getByRole('link', { name: 'Descargar mis datos' }).click();
-  expect((await download).suggestedFilename()).toBe('turnok-mis-datos.json');
+  expect((await download).suggestedFilename()).toBe('waver-mis-datos.json');
 
   await page.getByRole('button', { name: 'Borrar mi cuenta' }).click();
   const dialog = page.getByRole('dialog');
