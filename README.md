@@ -13,7 +13,7 @@ Sistema de turnos online **multi-negocio**: cualquier negocio (peluquería, cons
 
 **[Ver la demo](https://turnok.paoloperini.dev)** · [Página de un negocio](https://turnok.paoloperini.dev/peluqueria-demo)
 
-![Recorrido de la demo: la página del negocio, reservar un turno sin cuenta y la agenda del negocio en modo noche](docs/demo.gif)
+![Recorrido de la demo: reservar un turno sin cuenta en la página del negocio y un recorrido por el panel (agenda, comprobantes, clientes, servicios, recursos y equipo)](docs/recorrido.gif)
 
 ## Qué hace
 
