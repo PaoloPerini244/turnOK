@@ -77,7 +77,7 @@ export async function runCron(cron: string, env: Env, fetchFn: Fetch = fetch) {
 
 async function alert(fetchFn: Fetch, env: Env, failed: CheckResult): Promise<boolean> {
   if (!env.ALERT_WEBHOOK_URL) {
-    console.error('turnOK: 2 fallas seguidas y sin ALERT_WEBHOOK_URL para avisar');
+    console.error('Waver: 2 fallas seguidas y sin ALERT_WEBHOOK_URL para avisar');
     return false;
   }
   const what = failed.status === null ? 'no respondió' : `respondió ${failed.status}`;
@@ -85,7 +85,7 @@ async function alert(fetchFn: Fetch, env: Env, failed: CheckResult): Promise<boo
     const res = await fetchFn(env.ALERT_WEBHOOK_URL, {
       method: 'POST',
       headers: {
-        Title: 'turnOK: la API falla',
+        Title: 'Waver: la API falla',
         ...(env.ALERT_EMAIL ? { Email: env.ALERT_EMAIL } : {}),
       },
       body: `Dos fallas seguidas del cron. Última: ${failed.check} ${what} (${failed.ms} ms) en ${env.API_URL}.`,

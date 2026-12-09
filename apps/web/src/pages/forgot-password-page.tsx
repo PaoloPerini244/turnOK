@@ -1,4 +1,4 @@
-import { emailSchema, type ForgotPasswordInput } from '@turnok/shared';
+import { emailSchema, type ForgotPasswordInput } from '@waver/shared';
 import { Alert, Button, Form, Input, Result } from 'antd';
 import { Link } from 'react-router';
 import { useForgotPassword } from '../api/accounts.ts';

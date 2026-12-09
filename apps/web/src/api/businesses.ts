@@ -21,7 +21,7 @@ import {
   type UpdateBusinessInput,
   type UpdateSettingsInput,
   type WeeklyAvailability,
-} from '@turnok/shared';
+} from '@waver/shared';
 import { z } from 'zod';
 import { apiRequest } from './client.ts';
 

@@ -11,7 +11,7 @@
 set -euo pipefail
 
 API_ORIGIN="${1:-https://turnok-api.onrender.com}"
-APP_URL=https://turnok.paoloperini.dev
+APP_URL=https://waver.paoloperini.dev
 NEON_PROJECT_ID=hidden-mud-46917444
 CLOUDFLARE_ACCOUNT_ID=222a4696e49c94ba3f41e7db6a639396
 REPO=PaoloPerini244/turnOK
@@ -25,12 +25,12 @@ neon_url() {
 
 if [ ! -f "$ENV_FILE" ]; then
   cat > "$ENV_FILE" <<EOF
-# Producción de turnOK: valores para pegar en Render (Environment). Nunca va a git.
+# Producción de Waver: valores para pegar en Render (Environment). Nunca va a git.
 APP_URL=$APP_URL
 CRON_SECRET=$(openssl rand -base64 33 | tr -d '\n')
 PROXY_SECRET=$(openssl rand -base64 33 | tr -d '\n')
 MAIL_PROVIDER=resend
-MAIL_FROM="turnOK <no-reply@turnok.paoloperini.dev>"
+MAIL_FROM="Waver <no-reply@waver.paoloperini.dev>"
 # Resend (D56): API key de envío (Resend › API Keys, «Sending access»).
 RESEND_API_KEY=COMPLETAR_re_…
 # Credencial de Neon «turnok-api» (proyecto turnok-prod › Settings › Credentials, storage:read y write).

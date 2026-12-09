@@ -1,8 +1,8 @@
-import type { Me } from '@turnok/shared';
+import type { Me } from '@waver/shared';
 import type { FormRule } from 'antd';
 import type { z } from 'zod';
 
-/** Regla de Form de antd a partir de un esquema Zod de `@turnok/shared`. */
+/** Regla de Form de antd a partir de un esquema Zod de `@waver/shared`. */
 export function zodRule(schema: z.ZodType): FormRule {
   return {
     validator: (_rule, value: unknown) => {

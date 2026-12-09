@@ -1,4 +1,4 @@
-import type { TimeOff, timeOffInputSchema, WeeklyAvailability } from '@turnok/shared';
+import type { TimeOff, timeOffInputSchema, WeeklyAvailability } from '@waver/shared';
 import type { Kysely } from 'kysely';
 import type { z } from 'zod';
 import type { Database } from '../../db/schema.ts';

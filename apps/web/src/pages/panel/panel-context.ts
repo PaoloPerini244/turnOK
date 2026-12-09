@@ -1,4 +1,4 @@
-import type { MemberRole } from '@turnok/shared';
+import type { MemberRole } from '@waver/shared';
 import { App } from 'antd';
 import { useOutletContext } from 'react-router';
 

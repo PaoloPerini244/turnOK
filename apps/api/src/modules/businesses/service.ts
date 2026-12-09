@@ -19,7 +19,7 @@ import {
   type updateMemberInputSchema,
   type updateSettingsInputSchema,
   type User,
-} from '@turnok/shared';
+} from '@waver/shared';
 import type { Kysely } from 'kysely';
 import type { Logger } from 'pino';
 import { z } from 'zod';

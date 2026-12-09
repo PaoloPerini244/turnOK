@@ -1,4 +1,4 @@
-import type { Slot } from '@turnok/shared';
+import type { Slot } from '@waver/shared';
 import { Alert, Button, DatePicker, Empty, Flex, Spin, Typography } from 'antd';
 import dayjs from 'dayjs';
 import { useAvailability } from '../../api/bookings.ts';

@@ -2,7 +2,7 @@ name: Nocturno
 
 # 03:00 de Buenos Aires: backup de producción cifrado con age a Neon Object Storage (proyecto
 # turnok-backups, se borra solo a los 15 días) y, después, reinicio de la demo. El backup está en
-# pausa mientras turnOK sea una demo (D54): corre solo con la variable del repo BACKUPS_ENABLED=true,
+# pausa mientras Waver sea una demo (D54): corre solo con la variable del repo BACKUPS_ENABLED=true,
 # que deja scripts/setup-backups.sh. El reinicio de la demo corre siempre.
 on:
   schedule:
@@ -92,7 +92,7 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: pnpm
-      - run: pnpm install --frozen-lockfile --filter @turnok/api...
+      - run: pnpm install --frozen-lockfile --filter @waver/api...
       - run: pnpm db:seed
         env:
           MIGRATION_DATABASE_URL: ${{ secrets.MIGRATION_DATABASE_URL }}

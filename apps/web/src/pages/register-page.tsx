@@ -1,4 +1,4 @@
-import { emailSchema, nameSchema, passwordSchema, type RegisterInput } from '@turnok/shared';
+import { emailSchema, nameSchema, passwordSchema, type RegisterInput } from '@waver/shared';
 import { Alert, Button, Form, Input, Result, Typography } from 'antd';
 import { useEffect } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';

@@ -1,4 +1,4 @@
-import { healthReadySchema, type HealthReady } from '@turnok/shared';
+import { healthReadySchema, type HealthReady } from '@waver/shared';
 
 export async function fetchHealthReady(): Promise<HealthReady> {
   const res = await fetch('/api/v1/health/ready');

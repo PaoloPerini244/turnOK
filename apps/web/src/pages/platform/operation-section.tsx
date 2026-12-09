@@ -1,4 +1,4 @@
-import type { PlatformOperation } from '@turnok/shared';
+import type { PlatformOperation } from '@waver/shared';
 import { Alert, Card, Descriptions, Flex, Progress, Table, Tag } from 'antd';
 import { usePlatformOperation } from '../../api/platform.ts';
 import { size, when } from './format.ts';

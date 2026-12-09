@@ -1,4 +1,4 @@
-import type { PlatformBusinessRow } from '@turnok/shared';
+import type { PlatformBusinessRow } from '@waver/shared';
 import { Flex, Tag } from 'antd';
 import { useState } from 'react';
 import { Link } from 'react-router';

@@ -1,4 +1,4 @@
-import type { Settings } from '@turnok/shared';
+import type { Settings } from '@waver/shared';
 import { Button, Card, Flex, Form, Input, InputNumber, Radio, Typography } from 'antd';
 import { useBusinessActions, useSettings } from '../../api/businesses.ts';
 import { showFieldErrors } from '../../api/client.ts';

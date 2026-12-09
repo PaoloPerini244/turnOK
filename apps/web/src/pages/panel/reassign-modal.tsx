@@ -1,4 +1,4 @@
-import type { AgendaBooking } from '@turnok/shared';
+import type { AgendaBooking } from '@waver/shared';
 import { Alert, App, Flex, Modal, Select, Typography } from 'antd';
 import { useState } from 'react';
 import { useAgendaActions } from '../../api/bookings.ts';

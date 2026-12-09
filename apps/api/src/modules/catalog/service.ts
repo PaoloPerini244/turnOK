@@ -9,7 +9,7 @@ import type {
   updateCustomFieldInputSchema,
   updateResourceInputSchema,
   updateServiceInputSchema,
-} from '@turnok/shared';
+} from '@waver/shared';
 import type { Kysely } from 'kysely';
 import type { z } from 'zod';
 import type { CustomFieldType, Database } from '../../db/schema.ts';

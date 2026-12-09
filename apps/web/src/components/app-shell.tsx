@@ -107,7 +107,7 @@ export function AppShell({
             flexShrink: 0,
           }}
         >
-          turnOK
+          Waver
         </Link>
         <Flex align="center" style={{ flex: 1, minWidth: 0 }}>
           {context && (
@@ -142,7 +142,7 @@ export function AppShell({
       </Layout>
       <Layout.Footer style={{ textAlign: 'center', padding: '12px 16px' }}>
         <Typography.Text type="secondary">
-          turnOK · <Link to="/privacidad">Privacidad</Link>
+          Waver · <Link to="/privacidad">Privacidad</Link>
         </Typography.Text>
       </Layout.Footer>
       {nav && isMobile && (

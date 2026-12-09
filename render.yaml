@@ -9,8 +9,8 @@ services:
     region: virginia
     branch: main
     autoDeployTrigger: 'off'
-    buildCommand: corepack enable && pnpm install --frozen-lockfile --filter @turnok/api...
-    startCommand: pnpm --filter @turnok/api start
+    buildCommand: corepack enable && pnpm install --frozen-lockfile --filter @waver/api...
+    startCommand: pnpm --filter @waver/api start
     healthCheckPath: /api/v1/health/live
     envVars:
       - key: NODE_VERSION
@@ -45,7 +45,7 @@ services:
       - key: RESEND_API_KEY
         sync: false
       - key: MAIL_FROM
-        value: turnOK <no-reply@turnok.paoloperini.dev>
+        value: Waver <no-reply@waver.paoloperini.dev>
       - key: S3_ENDPOINT
         value: https://br-soft-cloud-bcxfs8ax.storage.c-16.us-east-1.aws.neon.tech
       - key: S3_REGION

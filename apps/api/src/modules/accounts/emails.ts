@@ -35,7 +35,7 @@ export function verifyEmailMail(to: string, name: string, link: string): Mail {
   ];
   return {
     to,
-    subject: 'Confirmá tu mail en turnOK',
+    subject: 'Confirmá tu mail en Waver',
     text: `${lines.join('\n\n')}\n\nAbrí este enlace (vence en 24 horas):\n${link}\n\nSi no fuiste vos, ignorá este mail.`,
     html: layout('Confirmá tu mail', [...lines, 'El enlace vence en 24 horas.'], {
       href: link,
@@ -45,10 +45,10 @@ export function verifyEmailMail(to: string, name: string, link: string): Mail {
 }
 
 export function resetPasswordMail(to: string, name: string, link: string): Mail {
-  const lines = [`Hola, ${name}.`, 'Pediste cambiar tu contraseña de turnOK.'];
+  const lines = [`Hola, ${name}.`, 'Pediste cambiar tu contraseña de Waver.'];
   return {
     to,
-    subject: 'Cambiá tu contraseña de turnOK',
+    subject: 'Cambiá tu contraseña de Waver',
     text: `${lines.join('\n\n')}\n\nAbrí este enlace (vence en 15 minutos y sirve una sola vez):\n${link}\n\nSi no fuiste vos, ignorá este mail: tu contraseña sigue igual.`,
     html: layout(
       'Cambiá tu contraseña',
@@ -69,12 +69,12 @@ export function alreadyRegisteredMail(
 ): Mail {
   const lines = [
     `Hola, ${name}.`,
-    'Alguien intentó crear una cuenta de turnOK con este mail, pero ya tenés una.',
+    'Alguien intentó crear una cuenta de Waver con este mail, pero ya tenés una.',
     `Si fuiste vos, entrá con tu contraseña. Si no la recordás, podés elegir otra: ${links.reset}`,
   ];
   return {
     to,
-    subject: 'Ya tenés cuenta en turnOK',
+    subject: 'Ya tenés cuenta en Waver',
     text: `${lines.join('\n\n')}\n\nPara entrar:\n${links.login}\n\nSi no fuiste vos, ignorá este mail: tu cuenta sigue igual.`,
     html: layout('Ya tenés cuenta', lines, { href: links.login, label: 'Entrar' }),
   };
@@ -93,10 +93,10 @@ export function mfaEmailCodeMail(
   const lines = [
     `Hola, ${name}.`,
     purpose === 'login'
-      ? 'Tu código para entrar a turnOK es:'
-      : 'Tu código para confirmar el cambio en tu cuenta de turnOK es:',
+      ? 'Tu código para entrar a Waver es:'
+      : 'Tu código para confirmar el cambio en tu cuenta de Waver es:',
     code,
-    'Vence en 10 minutos y sirve una sola vez. No se lo pases a nadie: turnOK nunca te lo va a pedir.',
+    'Vence en 10 minutos y sirve una sola vez. No se lo pases a nadie: Waver nunca te lo va a pedir.',
   ];
   const footer =
     purpose === 'login'
@@ -104,10 +104,9 @@ export function mfaEmailCodeMail(
       : IGNORE_FOOTER;
   return {
     to,
-    subject:
-      purpose === 'login' ? 'Código para entrar a turnOK' : 'Código para tu cuenta de turnOK',
+    subject: purpose === 'login' ? 'Código para entrar a Waver' : 'Código para tu cuenta de Waver',
     text: `${lines.join('\n\n')}\n\n${footer}`,
-    html: layout('Tu código de turnOK', lines, null, footer).replace(
+    html: layout('Tu código de Waver', lines, null, footer).replace(
       `<p>${code}</p>`,
       `<p style="font-size:28px;font-weight:600;letter-spacing:6px">${code}</p>`,
     ),
@@ -131,7 +130,7 @@ function securityText(event: SecurityEvent): { subject: string; title: string; l
   switch (event.kind) {
     case 'new_login':
       return {
-        subject: 'Nuevo inicio de sesión en turnOK',
+        subject: 'Nuevo inicio de sesión en Waver',
         title: 'Entraron a tu cuenta desde un lugar nuevo',
         lines: [
           'Se inició sesión en tu cuenta desde un dispositivo o una red que no habíamos visto.',
@@ -142,7 +141,7 @@ function securityText(event: SecurityEvent): { subject: string; title: string; l
       };
     case 'mfa_enabled':
       return {
-        subject: 'Activaste el segundo factor en turnOK',
+        subject: 'Activaste el segundo factor en Waver',
         title: 'Segundo factor activado',
         lines: [
           event.method === 'email'
@@ -153,7 +152,7 @@ function securityText(event: SecurityEvent): { subject: string; title: string; l
       };
     case 'mfa_method_changed':
       return {
-        subject: 'Cambiaste el segundo factor en turnOK',
+        subject: 'Cambiaste el segundo factor en Waver',
         title: 'Segundo factor cambiado',
         lines: [
           event.method === 'email'
@@ -164,13 +163,13 @@ function securityText(event: SecurityEvent): { subject: string; title: string; l
       };
     case 'mfa_disabled':
       return {
-        subject: 'Desactivaste el segundo factor en turnOK',
+        subject: 'Desactivaste el segundo factor en Waver',
         title: 'Segundo factor desactivado',
         lines: ['Para entrar ya no se pide un código además de la contraseña.'],
       };
     case 'recovery_code_used':
       return {
-        subject: 'Se usó un código de recuperación de turnOK',
+        subject: 'Se usó un código de recuperación de Waver',
         title: 'Se usó un código de recuperación',
         lines: [
           'Alguien entró a tu cuenta con uno de tus códigos de recuperación (ya no sirve más).',
@@ -179,7 +178,7 @@ function securityText(event: SecurityEvent): { subject: string; title: string; l
       };
     case 'recovery_codes_regenerated':
       return {
-        subject: 'Generaste códigos de recuperación nuevos en turnOK',
+        subject: 'Generaste códigos de recuperación nuevos en Waver',
         title: 'Códigos de recuperación nuevos',
         lines: ['Los códigos anteriores ya no sirven.'],
       };

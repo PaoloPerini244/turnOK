@@ -1,4 +1,4 @@
-import type { Invitation, InvitationInput, Member, MemberRole } from '@turnok/shared';
+import type { Invitation, InvitationInput, Member, MemberRole } from '@waver/shared';
 import { Button, Card, Flex, Form, Input, Popconfirm, Select, Table, Tag, Typography } from 'antd';
 import dayjs from 'dayjs';
 import { useState } from 'react';

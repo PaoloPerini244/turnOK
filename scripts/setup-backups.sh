@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Enciende los backups cifrados en Neon Object Storage (🚀 Deploy › Backups). Mientras turnOK sea
+# Enciende los backups cifrados en Neon Object Storage (🚀 Deploy › Backups). Mientras Waver sea
 # una demo están en pausa (D54); este script los deja andando. Se corre una vez desde la raíz del
 # repo, con gh y age (brew install age) listos. Se puede repetir: no cambia la clave de age.
 #

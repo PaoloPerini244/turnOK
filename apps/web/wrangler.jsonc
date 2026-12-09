@@ -14,6 +14,6 @@
   // La API solo acepta el origen de APP_URL y no hay vistas previas (D45).
   "workers_dev": false,
   "preview_urls": false,
-  "routes": [{ "pattern": "turnok.paoloperini.dev", "custom_domain": true }],
+  "routes": [{ "pattern": "waver.paoloperini.dev", "custom_domain": true }],
   // Secretos (wrangler secret put; en local, .dev.vars): API_ORIGIN y PROXY_SECRET.
 }

@@ -1,5 +1,5 @@
 {
-  "name": "turnok",
+  "name": "waver",
   "version": "0.1.0",
   "private": true,
   "description": "Sistema de turnos online multi-negocio, open source.",
@@ -10,17 +10,17 @@
     "node": ">=24"
   },
   "scripts": {
-    "dev": "pnpm --parallel --filter @turnok/api --filter @turnok/web run dev",
+    "dev": "pnpm --parallel --filter @waver/api --filter @waver/web run dev",
     "build": "pnpm -r run build",
     "typecheck": "pnpm -r run typecheck",
     "lint": "eslint . && prettier --check .",
     "format": "prettier --write .",
     "test": "pnpm -r run test",
-    "test:integration": "pnpm --filter @turnok/api run test:integration",
-    "test:e2e": "pnpm --filter @turnok/e2e run e2e",
-    "db:migrate": "pnpm --filter @turnok/api run db:migrate",
-    "db:seed": "pnpm --filter @turnok/api run db:seed",
-    "mail:ethereal": "pnpm --filter @turnok/api run mail:ethereal"
+    "test:integration": "pnpm --filter @waver/api run test:integration",
+    "test:e2e": "pnpm --filter @waver/e2e run e2e",
+    "db:migrate": "pnpm --filter @waver/api run db:migrate",
+    "db:seed": "pnpm --filter @waver/api run db:seed",
+    "mail:ethereal": "pnpm --filter @waver/api run mail:ethereal"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

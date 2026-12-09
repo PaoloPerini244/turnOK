@@ -6,7 +6,7 @@ import {
   updateCustomFieldInputSchema,
   updateResourceInputSchema,
   updateServiceInputSchema,
-} from '@turnok/shared';
+} from '@waver/shared';
 import { Router } from 'express';
 import { idParam } from '../../http/params.ts';
 import { memberOf } from '../businesses/policies.ts';

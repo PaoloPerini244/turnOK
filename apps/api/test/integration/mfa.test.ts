@@ -61,7 +61,7 @@ async function enable(agent: ReturnType<typeof request.agent>) {
   const setup = await agent.post('/api/v1/me/mfa/setup').send({ password });
   expect(setup.status).toBe(200);
   const { secret, uri } = setup.body as { secret: string; uri: string };
-  expect(uri).toMatch(/^otpauth:\/\/totp\/turnOK%3A.+\?secret=[A-Z2-7]+&issuer=turnOK/);
+  expect(uri).toMatch(/^otpauth:\/\/totp\/Waver%3A.+\?secret=[A-Z2-7]+&issuer=Waver/);
   const res = await agent.post('/api/v1/me/mfa/enable').send({ code: nextCode(secret) });
   expect(res.status).toBe(200);
   return { secret, recoveryCodes: (res.body as { recoveryCodes: string[] }).recoveryCodes };

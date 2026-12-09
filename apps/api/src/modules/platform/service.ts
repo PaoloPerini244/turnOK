@@ -17,7 +17,7 @@ import {
   type PlatformSecurity,
   type PlatformSummary,
   type PlatformUserRow,
-} from '@turnok/shared';
+} from '@waver/shared';
 import { sql, type Kysely, type Transaction } from 'kysely';
 import type { Logger } from 'pino';
 import { z } from 'zod';

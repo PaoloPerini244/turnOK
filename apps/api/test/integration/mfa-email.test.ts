@@ -67,8 +67,8 @@ async function lastCode(email: string, subject: string) {
   return code as string;
 }
 
-const setupCode = (email: string) => lastCode(email, 'Código para tu cuenta de turnOK');
-const loginCode = (email: string) => lastCode(email, 'Código para entrar a turnOK');
+const setupCode = (email: string) => lastCode(email, 'Código para tu cuenta de Waver');
+const loginCode = (email: string) => lastCode(email, 'Código para entrar a Waver');
 
 /** Activa el código por mail y devuelve los códigos de recuperación. */
 async function enableEmail(agent: Agent, email: string) {
@@ -112,7 +112,7 @@ describe('segundo factor por mail', () => {
     });
     await queue.drain();
     const notice = mails.sent.findLast(
-      (m) => m.to === email && m.subject === 'Activaste el segundo factor en turnOK',
+      (m) => m.to === email && m.subject === 'Activaste el segundo factor en Waver',
     );
     expect(notice?.text).toContain('te vamos a mandar un código a este mail');
 
@@ -245,7 +245,7 @@ describe('segundo factor por mail', () => {
     await queue.drain();
     expect(
       mails.sent.some(
-        (m) => m.to === email && m.subject === 'Cambiaste el segundo factor en turnOK',
+        (m) => m.to === email && m.subject === 'Cambiaste el segundo factor en Waver',
       ),
     ).toBe(true);
 

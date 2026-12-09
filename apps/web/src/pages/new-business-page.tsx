@@ -1,4 +1,4 @@
-import { createBusinessInputSchema, slugSchema, type CreateBusinessInput } from '@turnok/shared';
+import { createBusinessInputSchema, slugSchema, type CreateBusinessInput } from '@waver/shared';
 import { App, Button, Form, Input, Select } from 'antd';
 import { Navigate, useNavigate } from 'react-router';
 import { useMe } from '../api/accounts.ts';
@@ -49,7 +49,7 @@ export function NewBusinessPage() {
         </Form.Item>
         <SlugField
           rule={zodRule(slugSchema)}
-          extra="Tus clientes reservan en turnok.com.ar/<enlace>. Se puede cambiar después."
+          extra="Tus clientes reservan en waver.paoloperini.dev/<enlace>. Se puede cambiar después."
         />
         <Form.Item name="timezone" label="Zona horaria">
           <Select showSearch options={timezoneOptions} />

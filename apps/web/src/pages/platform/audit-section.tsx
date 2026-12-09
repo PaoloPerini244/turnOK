@@ -1,4 +1,4 @@
-import type { PlatformAuditRow } from '@turnok/shared';
+import type { PlatformAuditRow } from '@waver/shared';
 import { DatePicker, Flex, Input, Select, Tag, Typography } from 'antd';
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router';

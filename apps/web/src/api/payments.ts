@@ -4,7 +4,7 @@ import {
   receiptSchema,
   receiptUploadSchema,
   type ReceiptStatus,
-} from '@turnok/shared';
+} from '@waver/shared';
 import { z } from 'zod';
 import { bookingTokenHeader } from './bookings.ts';
 import { apiRequest } from './client.ts';

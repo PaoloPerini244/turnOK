@@ -1,4 +1,4 @@
-import type { PlatformBusiness } from '@turnok/shared';
+import type { PlatformBusiness } from '@waver/shared';
 import { Card, Descriptions, Flex, Table, Tag } from 'antd';
 import { Link, useParams } from 'react-router';
 import { ApiError } from '../../api/client.ts';

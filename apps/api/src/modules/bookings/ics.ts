@@ -21,7 +21,7 @@ export function bookingIcs(event: {
   const lines = [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
-    'PRODID:-//turnOK//Turnos//ES',
+    'PRODID:-//Waver//Turnos//ES',
     'CALSCALE:GREGORIAN',
     'METHOD:PUBLISH',
     'BEGIN:VEVENT',

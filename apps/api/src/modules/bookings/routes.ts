@@ -10,7 +10,7 @@ import {
   rescheduleInputSchema,
   slugSchema,
   staffBookingInputSchema,
-} from '@turnok/shared';
+} from '@waver/shared';
 import { Router, type Request, type RequestHandler, type Response } from 'express';
 import { AppError } from '../../http/errors.ts';
 import { idParam } from '../../http/params.ts';

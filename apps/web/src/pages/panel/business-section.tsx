@@ -3,7 +3,7 @@ import {
   PHOTO_MAX_BYTES,
   updateBusinessInputSchema,
   type UpdateBusinessInput,
-} from '@turnok/shared';
+} from '@waver/shared';
 import {
   Avatar,
   Button,

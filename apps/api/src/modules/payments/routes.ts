@@ -4,7 +4,7 @@ import {
   receiptsQuerySchema,
   receiptUploadInputSchema,
   rejectReceiptInputSchema,
-} from '@turnok/shared';
+} from '@waver/shared';
 import { Router, type Request, type RequestHandler } from 'express';
 import { idParam } from '../../http/params.ts';
 import { memberOf } from '../businesses/policies.ts';

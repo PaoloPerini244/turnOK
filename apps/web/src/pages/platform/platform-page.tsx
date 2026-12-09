@@ -1,4 +1,4 @@
-import type { PlatformSummary } from '@turnok/shared';
+import type { PlatformSummary } from '@waver/shared';
 import { Card, Flex, Tabs, Typography } from 'antd';
 import { lazy, Suspense } from 'react';
 import { Navigate, useNavigate } from 'react-router';

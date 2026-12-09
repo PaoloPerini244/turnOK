@@ -1,4 +1,4 @@
-import { RECEIPT_MAX_BYTES, receiptContentTypes, type Booking } from '@turnok/shared';
+import { RECEIPT_MAX_BYTES, receiptContentTypes, type Booking } from '@waver/shared';
 import { Alert, App, Button, Flex, Typography, Upload } from 'antd';
 import { useUploadReceipt } from '../../api/payments.ts';
 import { pesos } from '../panel/panel-context.ts';

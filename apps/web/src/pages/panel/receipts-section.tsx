@@ -1,4 +1,4 @@
-import type { Receipt, ReceiptStatus } from '@turnok/shared';
+import type { Receipt, ReceiptStatus } from '@waver/shared';
 import { App, Button, Flex, Input, Modal, Segmented, Table, Tag, Typography } from 'antd';
 import { useState } from 'react';
 import { useReceiptActions, useReceipts } from '../../api/payments.ts';

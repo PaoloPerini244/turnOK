@@ -1,4 +1,4 @@
-import type { AgendaBooking, Slot } from '@turnok/shared';
+import type { AgendaBooking, Slot } from '@waver/shared';
 import {
   App,
   Button,

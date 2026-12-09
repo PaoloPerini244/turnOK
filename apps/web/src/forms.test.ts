@@ -1,4 +1,4 @@
-import { emailSchema } from '@turnok/shared';
+import { emailSchema } from '@waver/shared';
 import { describe, expect, it } from 'vitest';
 import { homePath, maskEmail, publicUrl, zodRule } from './forms.ts';
 
@@ -46,8 +46,8 @@ describe('homePath', () => {
 
 describe('publicUrl', () => {
   it('arma el enlace completo con el dominio', () => {
-    expect(publicUrl('cuadrado', 'https://turnok.paoloperini.dev')).toBe(
-      'https://turnok.paoloperini.dev/cuadrado',
+    expect(publicUrl('cuadrado', 'https://waver.paoloperini.dev')).toBe(
+      'https://waver.paoloperini.dev/cuadrado',
     );
   });
 });

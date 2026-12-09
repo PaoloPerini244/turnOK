@@ -87,8 +87,8 @@ export function matchTotp(
 }
 
 export function otpauthUri(secret: string, email: string): string {
-  const label = encodeURIComponent(`turnOK:${email}`);
-  return `otpauth://totp/${label}?secret=${secret}&issuer=turnOK&algorithm=SHA1&digits=${DIGITS}&period=${STEP_SECONDS}`;
+  const label = encodeURIComponent(`Waver:${email}`);
+  return `otpauth://totp/${label}?secret=${secret}&issuer=Waver&algorithm=SHA1&digits=${DIGITS}&period=${STEP_SECONDS}`;
 }
 
 /**

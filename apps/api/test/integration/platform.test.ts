@@ -9,7 +9,7 @@ import {
   platformSecuritySchema,
   platformSummarySchema,
   platformUserRowSchema,
-} from '@turnok/shared';
+} from '@waver/shared';
 import { sql } from 'kysely';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';

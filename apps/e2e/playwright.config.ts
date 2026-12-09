@@ -23,7 +23,7 @@ export default defineConfig({
   webServer: [
     {
       name: 'API',
-      command: 'pnpm --filter @turnok/api start',
+      command: 'pnpm --filter @waver/api start',
       url: 'http://localhost:3100/api/v1/health/live',
       reuseExistingServer: !process.env.CI,
       env: {
@@ -40,7 +40,7 @@ export default defineConfig({
     },
     {
       name: 'Web',
-      command: 'pnpm --filter @turnok/web dev',
+      command: 'pnpm --filter @waver/web dev',
       url: appUrl,
       reuseExistingServer: !process.env.CI,
     },

@@ -1,4 +1,4 @@
-# turnOK
+# Waver
 
 [![CI](https://github.com/PaoloPerini244/turnOK/actions/workflows/ci.yml/badge.svg)](https://github.com/PaoloPerini244/turnOK/actions/workflows/ci.yml)
 [![Licencia: MIT](https://img.shields.io/badge/licencia-MIT-blue.svg)](LICENSE)
@@ -7,11 +7,11 @@
 ![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black)
 ![Ant Design](https://img.shields.io/badge/Ant%20Design-6-1677FF?logo=antdesign&logoColor=white)
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-Neon-4169E1?logo=postgresql&logoColor=white)
-[![Demo](https://img.shields.io/badge/demo-turnok.paoloperini.dev-F38020?logo=cloudflare&logoColor=white)](https://turnok.paoloperini.dev)
+[![Demo](https://img.shields.io/badge/demo-waver.paoloperini.dev-F38020?logo=cloudflare&logoColor=white)](https://waver.paoloperini.dev)
 
 Sistema de turnos online **multi-negocio**: cualquier negocio (peluquería, consultorio, taller) se registra y tiene su propia página para que sus clientes saquen turno.
 
-**[Ver la demo](https://turnok.paoloperini.dev)** · [Página de un negocio](https://turnok.paoloperini.dev/peluqueria-demo)
+**[Ver la demo](https://waver.paoloperini.dev)** · [Página de un negocio](https://waver.paoloperini.dev/peluqueria-demo)
 
 ![Recorrido de la demo: reservar un turno sin cuenta en la página del negocio y un recorrido por el panel (agenda, comprobantes, clientes, servicios, recursos y equipo)](docs/recorrido.gif)
 
@@ -27,16 +27,16 @@ Sistema de turnos online **multi-negocio**: cualquier negocio (peluquería, cons
 
 ## Demo
 
-En <https://turnok.paoloperini.dev> (la API duerme cuando no se usa: el primer pedido puede tardar unos segundos). Usuarios de prueba, todos con la contraseña `turnok-demo-2026` (también aparecen como botones en la pantalla de login):
+En <https://waver.paoloperini.dev> (la API duerme cuando no se usa: el primer pedido puede tardar unos segundos). Usuarios de prueba, todos con la contraseña `waver-demo-2026` (también aparecen como botones en la pantalla de login):
 
-| Rol            | Mail                   |
-| -------------- | ---------------------- |
-| Administradora | `admin@demo.turnok`    |
-| Empleada       | `empleado@demo.turnok` |
+| Rol            | Mail                  |
+| -------------- | --------------------- |
+| Administradora | `admin@demo.waver`    |
+| Empleada       | `empleado@demo.waver` |
 
-Los datos de la demo se reinician cada noche y los mails a `@demo.turnok` no se mandan. Si te registrás con tu mail, los mails llegan de verdad.
+Los datos de la demo se reinician cada noche y los mails a `@demo.waver` no se mandan. Si te registrás con tu mail, los mails llegan de verdad.
 
-**Backups en pausa.** Mientras turnOK sea una demo, el backup nocturno (cifrado con age en Neon Object Storage, 15 días) y el ensayo de restauración mensual están apagados: los datos se recrean con el seed. Ante un deploy que salga mal quedan la branch de Neon que se crea antes de cada migración y el historial de Neon. Para encenderlos: `scripts/setup-backups.sh`.
+**Backups en pausa.** Mientras Waver sea una demo, el backup nocturno (cifrado con age en Neon Object Storage, 15 días) y el ensayo de restauración mensual están apagados: los datos se recrean con el seed. Ante un deploy que salga mal quedan la branch de Neon que se crea antes de cada migración y el historial de Neon. Para encenderlos: `scripts/setup-backups.sh`.
 
 ## Stack
 

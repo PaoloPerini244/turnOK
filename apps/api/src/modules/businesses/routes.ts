@@ -9,7 +9,7 @@ import {
   updateMemberInputSchema,
   updateSettingsInputSchema,
   type PublicBusiness,
-} from '@turnok/shared';
+} from '@waver/shared';
 import { Router, type RequestHandler } from 'express';
 import { AppError } from '../../http/errors.ts';
 import { idParam } from '../../http/params.ts';

@@ -1,4 +1,4 @@
-import type { TimeOff } from '@turnok/shared';
+import type { TimeOff } from '@waver/shared';
 import {
   Button,
   DatePicker,

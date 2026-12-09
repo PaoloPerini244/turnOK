@@ -1,4 +1,4 @@
-import { passwordSchema } from '@turnok/shared';
+import { passwordSchema } from '@waver/shared';
 import { Alert, Button, Form, Input, Result } from 'antd';
 import { Link, useSearchParams } from 'react-router';
 import { useResetPassword } from '../api/accounts.ts';
