@@ -1,6 +1,6 @@
 # Waver
 
-[![CI](https://github.com/PaoloPerini244/turnOK/actions/workflows/ci.yml/badge.svg)](https://github.com/PaoloPerini244/turnOK/actions/workflows/ci.yml)
+[![CI](https://github.com/PaoloPerini244/waver/actions/workflows/ci.yml/badge.svg)](https://github.com/PaoloPerini244/waver/actions/workflows/ci.yml)
 [![Licencia: MIT](https://img.shields.io/badge/licencia-MIT-blue.svg)](LICENSE)
 ![Node 24](https://img.shields.io/badge/node-24-339933?logo=node.js&logoColor=white)
 ![TypeScript](https://img.shields.io/badge/TypeScript-estricto-3178C6?logo=typescript&logoColor=white)
@@ -90,8 +90,8 @@ Un **monolito modular** (un módulo por dominio en `apps/api/src/modules`) con *
 Requisitos: Node.js 24 y pnpm (`corepack enable pnpm`). No hace falta Docker: la base de desarrollo está en [Neon](https://neon.tech) (plan gratis).
 
 ```bash
-git clone https://github.com/PaoloPerini244/turnOK.git
-cd turnOK
+git clone https://github.com/PaoloPerini244/waver.git
+cd waver
 cp .env.example .env     # pegar las cadenas del proyecto de Neon de desarrollo
 pnpm install
 pnpm mail:ethereal       # opcional: crea el buzón de prueba para los mails

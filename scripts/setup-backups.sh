@@ -18,7 +18,7 @@ set -euo pipefail
 BUCKET=turnok-backups
 S3_ENDPOINT=https://br-still-unit-bc6g23j4.storage.c-16.us-east-1.aws.neon.tech
 NEON_PROJECT_ID=hidden-mud-46917444
-REPO=PaoloPerini244/turnOK
+REPO=PaoloPerini244/waver
 KEY_FILE="$PWD/.backup-age.key"
 
 umask 077

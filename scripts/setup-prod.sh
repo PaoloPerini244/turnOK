@@ -14,7 +14,7 @@ API_ORIGIN="${1:-https://turnok-api.onrender.com}"
 APP_URL=https://waver.paoloperini.dev
 NEON_PROJECT_ID=hidden-mud-46917444
 CLOUDFLARE_ACCOUNT_ID=222a4696e49c94ba3f41e7db6a639396
-REPO=PaoloPerini244/turnOK
+REPO=PaoloPerini244/waver
 ENV_FILE="$PWD/.env.production.local"
 WRANGLER="$PWD/apps/cron-worker/node_modules/.bin/wrangler"
 
