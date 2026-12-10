@@ -9,12 +9,12 @@ services:
     region: virginia
     branch: main
     autoDeployTrigger: 'off'
-    buildCommand: corepack enable && pnpm install --frozen-lockfile --filter @waver/api...
-    startCommand: pnpm --filter @waver/api start
+    buildCommand: corepack pnpm install --frozen-lockfile --filter @waver/api...
+    startCommand: corepack pnpm --filter @waver/api start
     healthCheckPath: /api/v1/health/live
     envVars:
       - key: NODE_VERSION
-        value: '24'
+        value: '24.24.0'
       - key: NODE_ENV
         value: production
       - key: LOG_LEVEL
