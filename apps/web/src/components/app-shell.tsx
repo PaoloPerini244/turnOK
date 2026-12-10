@@ -46,6 +46,8 @@ interface AppShellProps {
   maxWidth?: number | false;
   /** Botones «Entrar» y «Crear cuenta» sin sesión; las pantallas de cuenta ya tienen el suyo. */
   guestActions?: boolean;
+  /** Centra el contenido en vertical entre el header y el pie (la portada). */
+  centered?: boolean;
 }
 
 /**
@@ -58,6 +60,7 @@ export function AppShell({
   context,
   maxWidth = 1200,
   guestActions = true,
+  centered = false,
 }: AppShellProps) {
   const { token } = theme.useToken();
   const isMobile = Grid.useBreakpoint().md === false;
@@ -136,8 +139,21 @@ export function AppShell({
             {menu}
           </Layout.Sider>
         )}
-        <Layout.Content style={{ padding: isMobile ? 16 : 24, minWidth: 0 }}>
-          <div style={maxWidth ? { maxWidth, margin: '0 auto' } : undefined}>{children}</div>
+        <Layout.Content
+          style={{
+            padding: isMobile ? 16 : 24,
+            minWidth: 0,
+            ...(centered && { display: 'flex', flexDirection: 'column', justifyContent: 'center' }),
+          }}
+        >
+          <div
+            style={{
+              ...(maxWidth && { maxWidth, margin: '0 auto' }),
+              ...(centered && { width: '100%' }),
+            }}
+          >
+            {children}
+          </div>
         </Layout.Content>
       </Layout>
       <Layout.Footer style={{ textAlign: 'center', padding: '12px 16px' }}>

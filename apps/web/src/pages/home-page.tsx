@@ -13,7 +13,7 @@ export function HomePage() {
   useQuery({ queryKey: ['health', 'ready'], queryFn: fetchHealthReady, retry: 1 });
 
   return (
-    <AppShell>
+    <AppShell centered>
       <Flex vertical gap={48} style={{ paddingBlock: 32 }}>
         <Flex vertical align="center" gap="middle" style={{ textAlign: 'center' }}>
           <Typography.Title style={{ margin: 0 }}>
